@@ -197,6 +197,11 @@
   overflow: hidden;
 }
 
+.react-flow__minimap-svg {
+  /* 遮罩外框的 2px 描边有一半露在 SVG 左右边缘。 */
+  clip-path: inset(0 1px);
+}
+
 .react-flow__attribution {
   display: none;
 }
