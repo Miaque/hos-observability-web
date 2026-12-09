@@ -1,0 +1,42 @@
+{
+  "debugpy.debugJustMyCode": true,
+  "files.exclude": {
+    ".idea": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "logs": true,
+    "**/.history": true,
+    "backend/celerybeat-schedule.*": true,
+    "**/.ruff_cache": true,
+    ".uv-cache": true,
+    ".claude": true,
+    ".specify": true,
+    ".event-video": true
+  },
+  // Using the light mode
+  "indentRainbow.indicatorStyle": "light",
+  // we use a simple 1 pixel wide line
+  "indentRainbow.lightIndicatorStyleLineWidth": 1,
+  // the same colors as above but more visible
+  "indentRainbow.colors": [
+    "rgba(255,255,64,0.3)",
+    "rgba(127,255,127,0.3)",
+    "rgba(255,127,255,0.3)",
+    "rgba(79,236,236,0.3)"
+  ],
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "[html]": {
+    "prettier.printWidth": 180
+  },
+  "[typescript]": {
+    "prettier.printWidth": 120,
+    "prettier.tabWidth": 4,
+    "prettier.semi": false
+  },
+  "[json]": {
+    "prettier.printWidth": 80,
+    "prettier.tabWidth": 2
+  },
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "chat.disableAIFeatures": true
+}

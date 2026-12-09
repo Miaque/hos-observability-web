@@ -1,0 +1,216 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+:root {
+  --obs-bg: #050914;
+  --obs-content: #0b1224;
+  --obs-card: #0e172a;
+  --obs-border: #1e2e4d;
+  --obs-card-border: #1f3256;
+  --obs-fg: #e6f1ff;
+  --obs-muted: #8ea4c8;
+  --obs-primary: #38bdf8;
+  --obs-primary-fg: #041322;
+  --obs-success: #22c55e;
+  --obs-warning: #f59e0b;
+  --obs-error: #f43f5e;
+  --obs-chart-1: #38bdf8;
+  --obs-chart-2: #a78bfa;
+  --obs-chart-3: #2dd4bf;
+  --obs-chart-4: #fbbf24;
+  --obs-chart-6: #818cf8;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--obs-bg);
+    color: var(--obs-fg);
+    font-family: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    user-select: none;
+  }
+}
+
+@layer components {
+  .hud-glass {
+    background: color-mix(in srgb, var(--obs-card) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--obs-card-border) 95%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--obs-bg) 65%, transparent);
+  }
+
+  .hud-corner {
+    position: relative;
+  }
+
+  .hud-corner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      linear-gradient(to right, var(--obs-primary) 2px, transparent 2px) 0 0 / 12px 12px no-repeat,
+      linear-gradient(to bottom, var(--obs-primary) 2px, transparent 2px) 0 0 / 12px 12px no-repeat,
+      linear-gradient(to left, var(--obs-primary) 2px, transparent 2px) 100% 0 / 12px 12px no-repeat,
+      linear-gradient(to bottom, var(--obs-primary) 2px, transparent 2px) 100% 0 / 12px 12px no-repeat,
+      linear-gradient(to right, var(--obs-primary) 2px, transparent 2px) 0 100% / 12px 12px no-repeat,
+      linear-gradient(to top, var(--obs-primary) 2px, transparent 2px) 0 100% / 12px 12px no-repeat,
+      linear-gradient(to left, var(--obs-primary) 2px, transparent 2px) 100% 100% / 12px 12px no-repeat,
+      linear-gradient(to top, var(--obs-primary) 2px, transparent 2px) 100% 100% / 12px 12px no-repeat;
+    opacity: 0.45;
+  }
+
+  /* 与原型 1:1 一致的大屏点阵 + 三团径向霓虹光晕背景 */
+  .rf-bigscreen-bg {
+    background-color: var(--obs-bg);
+    background-image:
+      radial-gradient(circle at 22% 15%, color-mix(in srgb, var(--obs-chart-1) 13%, transparent), transparent 42%),
+      radial-gradient(circle at 78% 18%, color-mix(in srgb, var(--obs-chart-2) 11%, transparent), transparent 40%),
+      radial-gradient(circle at 55% 88%, color-mix(in srgb, var(--obs-chart-3) 9%, transparent), transparent 45%),
+      radial-gradient(color-mix(in srgb, var(--obs-muted) 26%, transparent) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+  }
+
+  .pill-btn {
+    border: 1px solid var(--obs-border);
+    background: color-mix(in srgb, var(--obs-card) 84%, transparent);
+    color: var(--obs-muted);
+    transition: all 0.16s ease;
+  }
+
+  .pill-btn:hover {
+    color: var(--obs-fg);
+    border-color: color-mix(in srgb, var(--obs-primary) 55%, var(--obs-border));
+  }
+
+  .pill-btn.active {
+    background: color-mix(in srgb, var(--obs-primary) 18%, var(--obs-card));
+    color: var(--obs-fg);
+    border-color: var(--obs-primary);
+    box-shadow: 0 0 14px -4px color-mix(in srgb, var(--obs-primary) 50%, transparent);
+  }
+
+  .hud-select {
+    background: var(--obs-card);
+    color: var(--obs-fg);
+    border: 1px solid var(--obs-border);
+  }
+
+  .hud-select:focus {
+    outline: none;
+    border-color: var(--obs-primary);
+  }
+
+  .obs-rf-node {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease, opacity 0.25s ease, filter 0.25s ease;
+  }
+
+  .obs-rf-node:hover {
+    border-color: color-mix(in srgb, var(--node-accent, var(--obs-primary)) 82%, var(--obs-border)) !important;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--node-accent, var(--obs-primary)) 38%, transparent),
+      0 14px 32px -10px color-mix(in srgb, var(--node-accent, var(--obs-primary)) 42%, transparent) !important;
+  }
+
+  .mono-num {
+    font-variant-numeric: tabular-nums;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+@keyframes pulse-halo {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.live-dot {
+  position: relative;
+  display: inline-flex;
+  width: 8px;
+  height: 8px;
+}
+
+.live-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: pulse-halo 1.8s ease-out infinite;
+}
+
+.live-dot > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+@keyframes alert-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px var(--obs-error), 0 0 24px -4px color-mix(in srgb, var(--obs-error) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--obs-error), 0 0 36px 0 color-mix(in srgb, var(--obs-error) 75%, transparent);
+  }
+}
+
+.node-alert-pulse {
+  border-color: var(--obs-error) !important;
+  animation: alert-glow 1.6s ease-in-out infinite;
+}
+
+/* React Flow MiniMap 暗色融入原型标题舱 */
+.react-flow__minimap {
+  background: color-mix(in srgb, var(--obs-bg) 80%, transparent) !important;
+  border: 1px solid var(--obs-border) !important;
+  border-radius: 8px !important;
+  margin: 0 !important;
+  position: static !important;
+  overflow: hidden;
+}
+
+.react-flow__attribution {
+  display: none;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--obs-muted) 32%, transparent);
+  border-radius: 9999px;
+}
