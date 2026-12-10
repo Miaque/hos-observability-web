@@ -471,6 +471,7 @@ export function buildMockFlow(
           pending: prevPending,
           merged: Math.round(pconToReview * 0.05),
           rejected: prevRejected,
+          review_p50_ms: 820,
         },
       },
       n_plat_alarm: {
@@ -617,7 +618,7 @@ export function buildMockFlow(
         median_ms: pconP50,
         p95_ms: pconP95,
         status: pconDrop > 0 ? 'warn' : 'ok',
-        label: `${formatCount(pconAccepted)} 消费 · ${pconP50}ms`,
+        label: `平台接收 ${formatCount(pconAccepted)} · ${pconP50}ms`,
       },
       {
         id: 'e_pcon_drop',
@@ -625,7 +626,7 @@ export function buildMockFlow(
         median_ms: null,
         p95_ms: null,
         status: pconDrop > 0 ? 'error' : 'muted',
-        label: `拒收/丢弃 ${pconDrop} · 重队 0`,
+        label: `拒收/丢弃 ${pconDrop} · 重试 0`,
       },
       {
         id: 'e_pcon_prev',
@@ -633,7 +634,7 @@ export function buildMockFlow(
         median_ms: null,
         p95_ms: null,
         status: 'ok',
-        label: `入审核 ${formatCount(pconToReview)}`,
+        label: `进审核 ${formatCount(pconToReview)}`,
       },
       {
         id: 'e_prev_rej',
@@ -641,7 +642,7 @@ export function buildMockFlow(
         median_ms: null,
         p95_ms: null,
         status: 'muted',
-        label: `驳回 ${formatCount(prevRejected)}`,
+        label: `审核驳回 ${formatCount(prevRejected)}`,
       },
       {
         id: 'e_prev_palm',
@@ -649,7 +650,7 @@ export function buildMockFlow(
         median_ms: 820,
         p95_ms: 4200,
         status: 'ok',
-        label: `放行 ${formatCount(prevPassed)}`,
+        label: `审核放行 ${formatCount(prevPassed)}`,
       },
       {
         id: 'e_pcon_palm',
@@ -657,7 +658,7 @@ export function buildMockFlow(
         median_ms: null,
         p95_ms: null,
         status: 'ok',
-        label: `直入 ${formatCount(pconDirect)}`,
+        label: `消息/直入 ${formatCount(pconDirect)}`,
       },
       {
         id: 'e_palm_dedup',
@@ -665,15 +666,16 @@ export function buildMockFlow(
         median_ms: null,
         p95_ms: null,
         status: 'muted',
-        label: `去重合并 ${formatCount(palmDedup)}`,
+        label: `重复合并 ${formatCount(palmDedup)}`,
       },
     ],
     latencies: [
-      { stage: 'wait_to_model_ms', label: '等待送模', median_ms: seed.waitP50, p95_ms: seed.waitP95, sample_count: sent },
+      { stage: 'wait_to_model_ms', label: '抽帧等待', median_ms: seed.waitP50, p95_ms: seed.waitP95, sample_count: sent },
       { stage: 'model_request_ms', label: '模型推理', median_ms: seed.llmP50, p95_ms: seed.llmP95, sample_count: totalReqs },
-      { stage: 'push_to_standard_ms', label: '推送→标准', median_ms: seed.pushP50, p95_ms: seed.pushP95, sample_count: stdEvents },
-      { stage: 'result_to_publish_ms', label: '产出→发布', median_ms: seed.pubP50, p95_ms: seed.pubP95, sample_count: published },
-      { stage: 'mq_to_platform_ms', label: '消费→落库', median_ms: pconP50, p95_ms: pconP95, sample_count: pconAccepted },
+      { stage: 'push_to_standard_ms', label: '事件标准化', median_ms: seed.pushP50, p95_ms: seed.pushP95, sample_count: stdEvents },
+      { stage: 'result_to_publish_ms', label: '总线投递', median_ms: seed.pubP50, p95_ms: seed.pubP95, sample_count: published },
+      { stage: 'mq_to_platform_ms', label: '平台接收', median_ms: pconP50, p95_ms: pconP95, sample_count: pconAccepted },
+      { stage: 'platform_review_ms', label: '审核耗时', median_ms: 820, p95_ms: 4200, sample_count: prevPassed },
     ],
   }
 }
@@ -694,6 +696,7 @@ export function buildMockTimeseries(scenario: DemoScenario): ObservabilityTimese
       standard_events: Math.max(res, Math.round(res * 1.35)),
       rule_results: res,
       published_results: res,
+      platform_alarms: Math.max(4, Math.round(res * 0.85)),
     }
   })
   return { bucket: '1m', data_source: 'realtime_detail', points }
@@ -750,17 +753,17 @@ export const MOCK_TRACES: Record<string, ObservabilityTraceResponse> = {
     steps: [
       { occurred_at: '2026-12-03T13:51:04.110+08:00', kind: 'selected_frame', service: 'hos-analysis', node_id: 'n_frame', fact_id: 'frm_20261203_091422_a8f1', outcome: 'scene_change', title: '场景变化选中帧', meta: { site: 'A区北门主入口' } },
       { occurred_at: '2026-12-03T13:51:04.390+08:00', kind: 'frame_admission', service: 'hos-analysis', node_id: 'n_frame', fact_id: 'tsk_8819c', outcome: 'queued', title: '正式接纳为检测任务 (等待 280ms)', meta: {} },
-      { occurred_at: '2026-12-03T13:51:04.410+08:00', kind: 'model_request', service: 'hos-analysis', node_id: 'n_screen', fact_id: 'req_10a1', outcome: 'ok', title: '模型初筛 · qwen_screening', meta: { prompt_tokens: 1420, completion_tokens: 186 } },
-      { occurred_at: '2026-12-03T13:51:05.170+08:00', kind: 'model_request', service: 'hos-analysis', node_id: 'n_review', fact_id: 'req_10a2', outcome: 'unknown_usage', title: '事件复核超时 · 用量未知', meta: { unknown_usage: '+1' } },
-      { occurred_at: '2026-12-03T13:51:07.820+08:00', kind: 'model_request', service: 'hos-analysis', node_id: 'n_review', fact_id: 'req_10a3', outcome: 'ok', title: '事件复核重试成功', meta: { prompt_tokens: 2680, completion_tokens: 340 } },
-      { occurred_at: '2026-12-03T13:51:08.840+08:00', kind: 'detection', service: 'hos-analysis', node_id: 'n_detect', fact_id: 'det_grp_7741', outcome: 'published', title: '持久化检出并推送源事件组', meta: { group_key: 'det_grp_7741' } },
+      { occurred_at: '2026-12-03T13:51:04.410+08:00', kind: 'model_request', service: 'hos-analysis', node_id: 'n_screen', fact_id: 'req_10a1', outcome: 'ok', title: '模型快速初筛完成', meta: { prompt_tokens: 1420, completion_tokens: 186 } },
+      { occurred_at: '2026-12-03T13:51:05.170+08:00', kind: 'model_request', service: 'hos-analysis', node_id: 'n_review', fact_id: 'req_10a2', outcome: 'unknown_usage', title: '二次复核超时 · Token 未返回', meta: { unknown_usage: '+1' } },
+      { occurred_at: '2026-12-03T13:51:07.820+08:00', kind: 'model_request', service: 'hos-analysis', node_id: 'n_review', fact_id: 'req_10a3', outcome: 'ok', title: '二次复核重试成功', meta: { prompt_tokens: 2680, completion_tokens: 340 } },
+      { occurred_at: '2026-12-03T13:51:08.840+08:00', kind: 'detection', service: 'hos-analysis', node_id: 'n_detect', fact_id: 'det_grp_7741', outcome: 'published', title: '检出汇总并上报事件中心', meta: { group_key: 'det_grp_7741' } },
       { occurred_at: '2026-12-03T13:51:08.965+08:00', kind: 'standard_event', service: 'hos-event-hub', node_id: 'n_ingest', fact_id: 'std_evt_99201', outcome: 'created', title: '标准化入库 (125ms)', meta: { event_id: 'std_evt_99201' } },
       { occurred_at: '2026-12-03T13:51:09.020+08:00', kind: 'rule_result', service: 'hos-event-hub', node_id: 'n_rule', fact_id: 'alt_55012', outcome: 'alarm', title: '命中规则生成告警', meta: { alert_id: 'alt_55012' } },
-      { occurred_at: '2026-12-03T13:51:09.060+08:00', kind: 'alert_publish_attempt', service: 'hos-event-hub', node_id: 'n_mq', fact_id: 'att_01', outcome: 'failed', title: 'RabbitMQ 首次尝试瞬断失败', meta: { published: false } },
+      { occurred_at: '2026-12-03T13:51:09.060+08:00', kind: 'alert_publish_attempt', service: 'hos-event-hub', node_id: 'n_mq', fact_id: 'att_01', outcome: 'failed', title: '告警总线首次投递瞬断', meta: { published: false } },
       { occurred_at: '2026-12-03T13:51:09.280+08:00', kind: 'alert_publish_attempt', service: 'hos-event-hub', node_id: 'n_mq', fact_id: 'att_02', outcome: 'published', title: '二次重试投递成功 (业务去重计 1)', meta: { published: true } },
-      { occurred_at: '2026-12-03T13:51:09.302+08:00', kind: 'platform_alarm_consume', service: 'hos-platform', node_id: 'n_plat_consume', fact_id: 'pcon_55012', outcome: 'to_review', title: '主平台消费接纳并转入审核门禁 (22ms)', meta: { alert_id: 'alt_55012' } },
+      { occurred_at: '2026-12-03T13:51:09.302+08:00', kind: 'platform_alarm_consume', service: 'hos-platform', node_id: 'n_plat_consume', fact_id: 'pcon_55012', outcome: 'to_review', title: '主平台接收并进入审核门禁 (22ms)', meta: { alert_id: 'alt_55012' } },
       { occurred_at: '2026-12-03T13:51:09.318+08:00', kind: 'platform_alarm_review', service: 'hos-platform', node_id: 'n_plat_review', fact_id: 'rev_55012:bypassed', outcome: 'bypassed', title: '命中免审规则自动放行', meta: { review_id: 'rev_55012' } },
-      { occurred_at: '2026-12-03T13:51:09.335+08:00', kind: 'platform_alarm_persist', service: 'hos-platform', node_id: 'n_plat_alarm', fact_id: 'alm_90012:created', outcome: 'created_alarm', title: '正式告警落库并触发实时上屏', meta: { alarm_id: 'alm_90012' } },
+      { occurred_at: '2026-12-03T13:51:09.335+08:00', kind: 'platform_alarm_persist', service: 'hos-platform', node_id: 'n_plat_alarm', fact_id: 'alm_90012:created', outcome: 'created_alarm', title: '正式告警入库并实时推送大屏', meta: { alarm_id: 'alm_90012' } },
     ],
   },
   alt_55089: {

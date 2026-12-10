@@ -108,9 +108,9 @@ export function TopCommandBar({
               </span>
             </div>
             <div className="flex items-center gap-2.5 text-xs text-[var(--obs-muted)] mt-0.5">
-              <span className="font-mono">hos_observability</span>
+              <span>全链路实时监测</span>
               <span className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline">拖拽节点 / 滚轮缩放 / 点击节点透视 / 溯源聚光灯</span>
+              <span className="hidden sm:inline">拖拽节点 / 滚轮缩放 / 点击透视 / 溯源聚光灯</span>
               <button
                 type="button"
                 onClick={onRefresh}
@@ -128,7 +128,7 @@ export function TopCommandBar({
           <div className="px-3 py-1.5 rounded-xl border border-[var(--obs-card-border)] bg-[var(--obs-card)]/90 flex items-center gap-2.5">
             <span className="w-2 h-6 rounded-full bg-[var(--obs-chart-1)]" />
             <div>
-              <div className="text-xs text-[var(--obs-muted)] leading-none">送模帧 (去重)</div>
+              <div className="text-xs text-[var(--obs-muted)] leading-none">已分析关键帧</div>
               <div className="text-sm font-bold mono-num mt-0.5">
                 {formatCount(flow.kpis.sent_frames)}{' '}
                 <span className="text-xs font-normal text-[var(--obs-chart-1)]">
@@ -140,11 +140,11 @@ export function TopCommandBar({
           <div className="px-3 py-1.5 rounded-xl border border-[var(--obs-card-border)] bg-[var(--obs-card)]/90 flex items-center gap-2.5">
             <span className="w-2 h-6 rounded-full bg-[var(--obs-chart-2)]" />
             <div>
-              <div className="text-xs text-[var(--obs-muted)] leading-none">模型请求 · 未知用量</div>
+              <div className="text-xs text-[var(--obs-muted)] leading-none">模型调用 · Token 异常</div>
               <div className="text-sm font-bold mono-num mt-0.5">
                 {formatCount(flow.kpis.model_requests)}{' '}
                 <span className="text-xs font-normal text-[var(--obs-warning)]">
-                  · {formatCount(flow.kpis.unknown_usage_requests)}未知
+                  · {formatCount(flow.kpis.unknown_usage_requests)}未返回
                 </span>
               </div>
             </div>
@@ -152,7 +152,7 @@ export function TopCommandBar({
           <div className="px-3 py-1.5 rounded-xl border border-[var(--obs-card-border)] bg-[var(--obs-card)]/90 flex items-center gap-2.5">
             <span className="w-2 h-6 rounded-full bg-[var(--obs-chart-4)]" />
             <div>
-              <div className="text-xs text-[var(--obs-muted)] leading-none">独立结果 (告警/消息)</div>
+              <div className="text-xs text-[var(--obs-muted)] leading-none">规则产出（告警 / 通知）</div>
               <div className="text-sm font-bold mono-num mt-0.5">
                 {formatCount(flow.kpis.rule_results)}{' '}
                 <span className="text-xs font-normal text-[var(--obs-muted)]">
@@ -164,11 +164,12 @@ export function TopCommandBar({
           <div className="px-3 py-1.5 rounded-xl border border-[var(--obs-card-border)] bg-[var(--obs-card)]/90 flex items-center gap-2.5">
             <span className="w-2 h-6 rounded-full bg-[var(--obs-success)]" />
             <div>
-              <div className="text-xs text-[var(--obs-muted)] leading-none">RabbitMQ 触达率</div>
+              <div className="text-xs text-[var(--obs-muted)] leading-none">正式上屏 · 触达率</div>
               <div className="text-sm font-bold mono-num mt-0.5 text-[var(--obs-success)]">
-                {flow.kpis.publish_attempts > 0 ? formatPercent(flow.kpis.publish_rate, 1) : '--'}{' '}
+                {formatCount(flow.kpis.platform_alarms_created ?? flow.kpis.published_results)}{' '}
                 <span className="text-xs font-normal text-[var(--obs-muted)]">
-                  P50 {formatLatency(flow.kpis.e2e_median_ms)}
+                  {flow.kpis.publish_attempts > 0 ? formatPercent(flow.kpis.publish_rate, 1) : '--'} · P50{' '}
+                  {formatLatency(flow.kpis.e2e_median_ms)}
                 </span>
               </div>
             </div>

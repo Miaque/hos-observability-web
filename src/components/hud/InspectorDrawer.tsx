@@ -35,16 +35,16 @@ function stepToneColor(step: TraceStep): string {
   if (outcome === 'unknown_usage' || step.node_id === 's_rfilt' || step.node_id === 's_plat_rej') {
     return 'var(--obs-warning)'
   }
-  if (step.node_id === 'n_plat_alarm' || (step.node_id === 'n_mq' && outcome === 'published')) {
+  if (step.node_id === 'n_plat_alarm') {
     return 'var(--obs-success)'
   }
   if (step.node_id === 's_nodet' || step.node_id === 's_skip' || step.node_id === 's_plat_dedup') {
     return 'var(--obs-muted)'
   }
   if (step.node_id === 'n_plat_consume' || step.node_id === 'n_plat_review') {
-    return 'var(--obs-primary)'
+    return 'var(--obs-chart-5)'
   }
-  if (step.node_id === 'n_rule') return 'var(--obs-chart-4)'
+  if (step.node_id === 'n_rule' || step.node_id === 'n_mq') return 'var(--obs-chart-4)'
   if (step.node_id === 'n_ingest' || step.node_id === 'n_detect') return 'var(--obs-chart-3)'
   if (step.node_id === 'n_screen' || step.node_id === 'n_review') return 'var(--obs-chart-2)'
   return 'var(--obs-chart-1)'
@@ -52,24 +52,24 @@ function stepToneColor(step: TraceStep): string {
 
 const STEP_KIND_LABELS: Record<string, string> = {
   selected_frame: '01 · 场景选帧',
-  frame_skipped: '01 · 通道淘汰',
+  frame_skipped: '01 · 队列跳过',
   frame_admission: '01 · 任务接纳',
-  model_request: '02 · 模型推理',
+  model_request: '02 · 模型调用',
   analysis_finished: '02 · 分析完成',
   analysis_error: '02 · 分析异常',
   detection: '03 · 视觉检出',
-  source_publish_start: '03 · 开始推送',
-  source_publish: '03 · 推送结果',
+  source_publish_start: '03 · 开始上报',
+  source_publish: '03 · 上报结果',
   ingest_receipt: '03 · 事件接收',
   ingest_site: '03 · 站点绑定',
   ingest_failure: '03 · 接入失败',
   standard_event: '03 · 事件标准化',
-  duplicate_event: '03 · 重复去重',
+  duplicate_event: '03 · 重复过滤',
   rule_decision: '04 · 规则裁决',
-  rule_result: '04 · 告警产出',
+  rule_result: '04 · 规则产出',
   alert_publish_attempt: '05 · 总线投递',
-  delivery_failure: '05 · 投递失败',
-  platform_alarm_consume: '06 · 平台消费',
+  delivery_failure: '05 · 投递异常',
+  platform_alarm_consume: '06 · 平台接收',
   platform_alarm_review: '07 · 审核门禁',
   platform_alarm_persist: '08 · 正式上屏',
 }
@@ -82,22 +82,22 @@ const OUTCOME_LABELS: Record<string, string> = {
   no_result: '未命中规则（已拦截）',
   no_event: '未检出异常（自然终止）',
   no_detection: '未检出异常（自然终止）',
-  unknown_usage: '用量未知（超时或未返回）',
+  unknown_usage: 'Token 未返回（超时或异常）',
   scene_change: '场景变化触发',
-  to_review: '送入审核门禁',
-  direct_persist: '免审 / 消息直入',
-  rejected_invalid: '格式校验拒收',
-  rejected_unroutable: '无归属拒收',
+  to_review: '进入审核门禁',
+  direct_persist: '免审直通（消息 / 未启审核）',
+  rejected_invalid: '格式异常拒收',
+  rejected_unroutable: '归属缺失拒收',
   dropped_permanent: '永久入库失败丢弃',
-  requeued: '临时异常重入队',
+  requeued: '临时异常待重试',
   pending: '进入待审核队列',
-  merged: '待审期间同 Key 合并',
-  bypassed: '命中免审自动放行',
+  merged: '待审期间重复合并',
+  bypassed: '命中免审规则自动放行',
   approved: '人工审核通过',
   rejected: '审核驳回终止',
   created_alarm: '新建正式告警',
   created_message: '新建通知消息',
-  dedup_merged: '同 Key 去重合并吸收',
+  dedup_merged: '重复告警合并吸收',
 }
 
 function stepKindLabel(kind: string): string {
@@ -277,17 +277,6 @@ export function InspectorDrawer({
               </div>
             </div>
 
-            {/* 观测数据来源表卡片 */}
-            <div className="rounded-xl p-3 border border-[var(--obs-card-border)] bg-[var(--obs-card)]/70 space-y-2">
-              <div className="font-semibold text-[var(--obs-fg)]">观测数据来源表</div>
-              <div className="font-mono px-2.5 py-1.5 rounded-lg bg-[var(--obs-bg)] border border-[var(--obs-border)] text-[var(--obs-primary)]">
-                {nodeMeta.table}
-              </div>
-              <div className="text-[var(--obs-muted)]">
-                明细保留 30 天 · 固定日报 (pipeline_daily) 保留 365 天
-              </div>
-            </div>
-
             {/* 细粒度分组统计（仅在存在多维子项拆分时展示，避免与主指标卡重复） */}
             {stageDetail && stageDetail.breakdowns.length > 1 && (
               <div className="rounded-xl p-3 border border-[var(--obs-card-border)] bg-[var(--obs-card)]/70 space-y-2">
@@ -335,16 +324,27 @@ export function InspectorDrawer({
               </div>
             )}
 
-            {/* 口径设计与防误读说明 */}
+            {/* 口径与业务说明 */}
             <div className="rounded-xl p-3 border border-[var(--obs-card-border)] bg-[var(--obs-card)]/70 space-y-2">
-              <div className="font-semibold text-[var(--obs-fg)]">口径设计与防误读说明</div>
+              <div className="font-semibold text-[var(--obs-fg)]">统计口径说明</div>
               <ul className="space-y-1.5 text-[var(--obs-muted)] list-disc pl-4 leading-relaxed">
-                {(stageDetail?.notes || ['明细保留 30 天，固定日报保留 365 天。']).map(
+                {(stageDetail?.notes || ['实时明细保留 30 天，按日汇总保留 365 天。']).map(
                   (note, idx) => (
                     <li key={idx}>{note}</li>
                   ),
                 )}
               </ul>
+            </div>
+
+            {/* 观测数据来源表（默认展开，方便研发与运维直接核对口径） */}
+            <div className="rounded-xl p-3 border border-[var(--obs-card-border)] bg-[var(--obs-card)]/70 space-y-2">
+              <div className="font-semibold text-[var(--obs-fg)]">观测数据来源表</div>
+              <div className="font-mono px-2.5 py-1.5 rounded-lg bg-[var(--obs-bg)] border border-[var(--obs-border)] text-[var(--obs-primary)] break-all">
+                {nodeMeta.table}
+              </div>
+              <div className="text-[var(--obs-muted)]">
+                实时明细保留 30 天 · 按日汇总保留 365 天
+              </div>
             </div>
 
             {/* 快捷联动按钮（演示模式保留双原型样例，实时模式动态绑定近期真实链路） */}

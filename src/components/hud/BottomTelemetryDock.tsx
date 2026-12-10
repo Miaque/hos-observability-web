@@ -108,10 +108,11 @@ export function BottomTelemetryDock({
 
     if (livePoints.length < 2) return
 
-    // 按原型层次绘制三条曲线：紫色模型请求居上、蓝色送模帧居中、绿色已发布结果居下，避免小值曲线拉满盖屏。
+    // 按原型层次绘制三条曲线：紫色模型调用居上、蓝色已分析帧居中、绿色正式上屏（缺省回退总线发布）居下。
     const reqVals = livePoints.map((p) => p.model_requests)
     const frameVals = livePoints.map((p) => p.sent_frames)
-    const pubVals = livePoints.map((p) => p.published_results)
+    const hasPlatformSeries = livePoints.some((p) => (p.platform_alarms ?? 0) > 0)
+    const alarmVals = livePoints.map((p) => (hasPlatformSeries ? (p.platform_alarms ?? 0) : p.published_results))
 
     const plotBand = (
       values: number[],
@@ -144,15 +145,16 @@ export function BottomTelemetryDock({
 
     plotBand(reqVals, 1.45, '#a78bfa', 0.14)
     plotBand(frameVals, 1.7, '#38bdf8', 0.16)
-    plotBand(pubVals, 2.1, '#22c55e', 0.18)
+    plotBand(alarmVals, 2.1, '#22c55e', 0.18)
   }, [livePoints, resizeTick])
 
   const latencyMaxMap: Record<string, { max: number; color: string }> = {
     wait_to_model_ms: { max: 3600, color: 'var(--obs-chart-1)' },
     model_request_ms: { max: 6000, color: 'var(--obs-chart-2)' },
     push_to_standard_ms: { max: 1000, color: 'var(--obs-chart-3)' },
-    result_to_publish_ms: { max: 500, color: 'var(--obs-success)' },
-    mq_to_platform_ms: { max: 500, color: 'var(--obs-primary)' },
+    result_to_publish_ms: { max: 500, color: 'var(--obs-chart-4)' },
+    mq_to_platform_ms: { max: 500, color: 'var(--obs-chart-5)' },
+    platform_review_ms: { max: 10000, color: 'var(--obs-success)' },
   }
 
   const totalLost = integrity.gaps.reduce((acc, g) => acc + g.lost, 0)
@@ -176,26 +178,30 @@ export function BottomTelemetryDock({
             </span>
             <div className="flex items-center gap-3 text-[var(--obs-muted)]">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-[var(--obs-chart-1)] inline-block" />送模帧
+                <span className="w-2 h-0.5 bg-[var(--obs-chart-1)] inline-block" />已分析帧
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-[var(--obs-chart-2)] inline-block" />模型请求
+                <span className="w-2 h-0.5 bg-[var(--obs-chart-2)] inline-block" />模型调用
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-[var(--obs-success)] inline-block" />已发布结果
+                <span className="w-2 h-0.5 bg-[var(--obs-success)] inline-block" />正式上屏
               </span>
             </div>
           </div>
           <canvas ref={canvasRef} height={68} className="w-full block" />
         </div>
 
-        {/* 中 4 列：端到端阶段耗时 P50 / P95 */}
+        {/* 中 4 列：端到端 6 段对称耗时分布 P50 / P95 */}
         <div className="lg:col-span-4 hud-glass hud-corner rounded-xl p-2.5 sm:p-3 flex flex-col justify-between">
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-semibold text-[var(--obs-fg)]">各阶段耗时分布 (P50 / P95)</span>
-            <span className="font-mono text-[var(--obs-muted)]">pipeline_daily</span>
+            <span className="text-[var(--obs-muted)]">全链路分段</span>
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+          <div
+            className={`grid gap-x-3 gap-y-2 text-xs ${
+              latencies.length >= 6 ? 'grid-cols-3' : 'grid-cols-2'
+            }`}
+          >
             {latencies.map((item, idx) => {
               const cfg = latencyMaxMap[item.stage] || { max: 3000, color: 'var(--obs-primary)' }
               const barColor =
@@ -205,7 +211,8 @@ export function BottomTelemetryDock({
               const p50Pct = item.median_ms ? Math.min(100, (item.median_ms / cfg.max) * 100) : 0
               const p95Pct = item.p95_ms ? Math.min(100, (item.p95_ms / cfg.max) * 100) : 0
               const pair = formatLatencyPair(item.median_ms, item.p95_ms)
-              const fullWidth = latencies.length % 2 === 1 && idx === latencies.length - 1
+              const fullWidth =
+                latencies.length < 6 && latencies.length % 2 === 1 && idx === latencies.length - 1
               return (
                 <div key={item.stage} className={`space-y-0.5 ${fullWidth ? 'col-span-2' : ''}`}>
                   <div className="flex flex-nowrap justify-between gap-1 whitespace-nowrap">
@@ -231,11 +238,11 @@ export function BottomTelemetryDock({
           </div>
         </div>
 
-        {/* 右 3 列：真实 coverage 心跳与 coverage_gap 完整性舱 */}
+        {/* 右 3 列：三服务采集心跳与健康度 */}
         <div className="lg:col-span-3 hud-glass hud-corner rounded-xl p-2.5 sm:p-3 flex flex-col justify-between text-xs">
           <div className="flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap mb-1">
             <span className="font-semibold text-[var(--obs-fg)] truncate">
-              观测完整性舱 (coverage)
+              服务采集健康度
             </span>
             <span className="font-mono shrink-0" style={{ color: integrityColor }}>
               {integrityBadgeText}
@@ -270,8 +277,8 @@ export function BottomTelemetryDock({
           </div>
           <div className="mt-1.5 pt-1.5 border-t border-[var(--obs-card-border)] text-[var(--obs-muted)] truncate">
             {integrity.reconcile_hint.needed
-              ? `观测库曾闪断（业务未受阻），可运行 reconcile_observations 补算`
-              : '🟢 心跳正常=已确认零产出 · 🟡 未知用量单列 · 🔴 缺口可补算'}
+              ? '采集曾短暂中断（不影响业务），可按时间段执行补算'
+              : '🟢 心跳正常=已确认零产出 · 🟡 Token异常单列 · 🔴 缺口可补算'}
           </div>
         </div>
       </div>

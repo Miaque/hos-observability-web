@@ -146,6 +146,7 @@ export interface TimeseriesPoint {
   standard_events: number
   rule_results: number
   published_results: number
+  platform_alarms?: number
 }
 
 export interface ObservabilityTimeseriesResponse {

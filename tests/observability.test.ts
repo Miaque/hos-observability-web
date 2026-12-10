@@ -39,11 +39,16 @@ describe('observability layout & spotlight', () => {
     expect(allNodes.some((n) => n.id === 'n_other_src')).toBe(true)
     expect(allEdges.some((e) => e.id === 'e_other_ing')).toBe(true)
     expect(allNodes.some((n) => n.id === 'g_platform')).toBe(true)
+    expect(allNodes.some((n) => n.id === 'g_mq')).toBe(false)
     expect(allNodes.some((n) => n.id === 'n_plat_consume')).toBe(true)
     expect(allNodes.some((n) => n.id === 'n_plat_review')).toBe(true)
     expect(allNodes.some((n) => n.id === 'n_plat_alarm')).toBe(true)
     expect(allEdges.some((e) => e.id === 'e_mq_pcon')).toBe(true)
+    expect(allEdges.some((e) => e.id === 'e_pcon_palm')).toBe(true)
     expect(allEdges.some((e) => e.id === 'e_prev_palm')).toBe(true)
+    // 验证 02B 复核节点与流入边统一采用“帧”量纲守恒
+    const reviewNode = allNodes.find((n) => n.id === 'n_review')
+    expect((reviewNode?.data as StageNodeData).unitText).toBe('帧复核')
   })
 
   it('初筛直停聚光灯点亮 e_scr_nodet 并暗化复核节点 n_review', () => {
@@ -114,7 +119,8 @@ describe('observability layout & spotlight', () => {
       }
     }
 
-    // 显式校验 06 消费 → 08 上屏的免审/消息直通顶弧
+    // 显式校验 3 泳道 8 阶的平台主链路与消息/直入顶弧
+    expect(EDGE_SPECS.some((e) => e.id === 'e_mq_pcon')).toBe(true)
     expect(EDGE_SPECS.some((e) => e.id === 'e_pcon_palm')).toBe(true)
   })
 

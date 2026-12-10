@@ -73,145 +73,145 @@ export interface NodeStaticMeta {
   accent: string
 }
 
-/** 节点元信息（用于画布与右侧透视舱 Hero 卡片统一口径）。 */
+/** 节点元信息（画布展示业务中文，技术表名收纳进右侧抽屉折叠区）。 */
 export const NODE_STATIC_META: Record<ObservabilityNodeId, NodeStaticMeta> = {
   n_cam: {
-    stageTag: 'SOURCE',
-    title: '视频源接入矩阵',
-    sub: '预期运行摄像头',
-    table: 'input_interruption',
+    stageTag: '00 · 视频源',
+    title: '视频源接入',
+    sub: '在线接入与拉流监测',
+    table: 'pipeline_fact (input_interruption)',
     accent: 'var(--obs-chart-1)',
   },
   n_frame: {
-    stageTag: '01 · 选帧',
-    title: '抽帧与任务接纳',
-    sub: 'FrameSelector · FrameChannel',
-    table: 'frame_minute / frame_admission',
+    stageTag: '01 · 抽帧',
+    title: '场景抽帧与接纳',
+    sub: '变化抽帧与任务排队',
+    table: 'pipeline_fact (frame_minute / frame_admission)',
     accent: 'var(--obs-chart-1)',
   },
   n_screen: {
     stageTag: '02A · 初筛',
-    title: '多模态模型初筛',
-    sub: 'qwen_screening',
+    title: '模型快速初筛',
+    sub: '轻量视觉过滤无异常画面',
     table: 'model_request (qwen_screening)',
     accent: 'var(--obs-chart-2)',
   },
   n_review: {
     stageTag: '02B · 复核',
-    title: '复核与框定位',
-    sub: 'verification / grounding',
-    table: 'model_request / model_finished',
+    title: '二次复核与定位',
+    sub: '高精度确认目标与框定位',
+    table: 'model_request / pipeline_fact (model_finished)',
     accent: 'var(--obs-chart-2)',
   },
   n_detect: {
-    stageTag: '03A · 源推',
-    title: 'Detection 与源推送',
-    sub: 'EventPublisher → MQ',
-    table: 'detection / source_publish',
+    stageTag: '03A · 上报',
+    title: '检出汇总上报',
+    sub: '按帧与批次推送事件中心',
+    table: 'pipeline_fact (detection / source_publish)',
     accent: 'var(--obs-chart-3)',
   },
   n_other_src: {
     stageTag: '非视觉汇入',
     title: '其他设备事件源',
-    sub: 'MQTT / HTTP / WS / YOLO',
-    table: 'ingest_receipt (non-llm)',
+    sub: '物联设备 / 接口 / 算法直接上报',
+    table: 'pipeline_fact (ingest_receipt non-llm)',
     accent: 'var(--obs-chart-6)',
   },
   n_ingest: {
     stageTag: '03B · 标准化',
     title: '接收与事件标准化',
-    sub: 'hos-event-hub Ingest',
-    table: 'standard_event / ingest_receipt',
+    sub: '格式归一与重复事件过滤',
+    table: 'pipeline_fact (standard_event / ingest_receipt)',
     accent: 'var(--obs-chart-3)',
   },
   n_rule: {
     stageTag: '04 · 规则',
     title: '规则裁决与多源聚合',
-    sub: 'AlertRouting · 去重产出',
-    table: 'rule_decision / rule_result',
+    sub: '按区域时段条件匹配并去重',
+    table: 'pipeline_fact (rule_decision / rule_result)',
     accent: 'var(--obs-chart-4)',
   },
   n_mq: {
     stageTag: '05 · 投递',
     title: 'RabbitMQ 告警总线',
-    sub: 'exchange.publish 尝试',
+    sub: '投递至主平台告警消费队列',
     table: 'alert_publish_attempt',
-    accent: 'var(--obs-success)',
+    accent: 'var(--obs-chart-4)',
   },
   n_plat_consume: {
-    stageTag: '06 · 消费',
-    title: '平台告警消费接纳',
-    sub: 'alarm-worker · MQ Consumer',
+    stageTag: '06 · 平台接收',
+    title: '平台告警接收分流',
+    sub: 'RabbitMQ 消费解析并路由至审核或直入',
     table: 'pipeline_fact (platform_alarm_consume)',
-    accent: 'var(--obs-primary)',
+    accent: 'var(--obs-chart-5)',
   },
   n_plat_review: {
-    stageTag: '07 · 审核',
-    title: '人工审核与免审门禁',
-    sub: 'AlarmReviewService · 免审规则',
+    stageTag: '07 · 审核门禁',
+    title: '人工审核与免审规则',
+    sub: '开启审核后按免审规则放行或人工审单',
     table: 'pipeline_fact (platform_alarm_review)',
-    accent: 'var(--obs-primary)',
+    accent: 'var(--obs-chart-5)',
   },
   n_plat_alarm: {
-    stageTag: '08 · 上屏',
+    stageTag: '08 · 正式上屏',
     title: '正式告警落库与上屏',
-    sub: 'AlarmEventService · SSE 上屏',
+    sub: '写入告警中心并触发 SSE 实时推送',
     table: 'pipeline_fact (platform_alarm_persist)',
     accent: 'var(--obs-success)',
   },
   s_skip: {
-    stageTag: '正常收敛',
-    title: '静默滤除 / 通道淘汰',
-    sub: '未接纳或跳过帧分流',
-    table: 'frame_minute / frame_skipped',
+    stageTag: '正常滤除',
+    title: '静默滤除 / 队列淘汰',
+    sub: '画面无变化或队列限频满载跳过',
+    table: 'pipeline_fact (frame_minute / frame_skipped)',
     accent: 'var(--obs-muted)',
   },
   s_nodet: {
     stageTag: '自然终止',
-    title: '无检出 / 复核驳回',
-    sub: '初筛直停 + 复核驳回汇总',
-    table: 'analysis_finished',
+    title: '无异常 / 复核排除',
+    sub: '初筛直停无目标 + 复核排除汇总',
+    table: 'pipeline_fact (analysis_finished)',
     accent: 'var(--obs-muted)',
   },
   s_ingerr: {
-    stageTag: '重复/失败',
-    title: '重复事件 & 接入失败',
-    sub: '保留 device_id + tenant_id',
-    table: 'duplicate_event / ingest_failure',
+    stageTag: '重复 / 失败',
+    title: '重复去重 & 接入失败',
+    sub: '已记录设备与租户归属',
+    table: 'pipeline_fact (duplicate_event / ingest_failure)',
     accent: 'var(--obs-error)',
   },
   s_rfilt: {
     stageTag: '规则拦截',
-    title: '区域 / 时间 / 条件未中',
-    sub: '全量留痕可审计',
-    table: 'rule_decision (trace)',
+    title: '区域 · 时段 · 条件未命中',
+    sub: '未触发告警规则，全量留痕可查',
+    table: 'pipeline_fact (rule_decision)',
     accent: 'var(--obs-warning)',
   },
   s_dlvfail: {
-    stageTag: '发送前失败',
-    title: '连接 / 准备 / 序列化',
-    sub: 'outcome != publish (不重计)',
-    table: 'delivery_failure',
+    stageTag: '投递异常',
+    title: '连接 / 准备 / 序列化失败',
+    sub: '发送前异常（不重复计入尝试）',
+    table: 'pipeline_fact (delivery_failure)',
     accent: 'var(--obs-error)',
   },
   s_plat_drop: {
-    stageTag: '消费异常',
-    title: '消费拒收 / 丢弃 / 重入队',
-    sub: '校验失败 · 设备缺失 · 临时重队',
+    stageTag: '接收异常',
+    title: '拒收 / 丢弃 / 待重试',
+    sub: '格式校验失败 · 归属缺失 · 临时重入队',
     table: 'pipeline_fact (platform_alarm_consume)',
     accent: 'var(--obs-error)',
   },
   s_plat_rej: {
     stageTag: '审核驳回',
     title: '人工 / 视觉审核驳回',
-    sub: '误报 · 重复 · 人工忽略',
+    sub: '误报 · 重复告警 · 人工忽略',
     table: 'pipeline_fact (platform_alarm_review)',
     accent: 'var(--obs-warning)',
   },
   s_plat_dedup: {
-    stageTag: '去重合并',
-    title: '同 Key 告警去重吸收',
-    sub: '累加 occurrence_count 不重复建单',
+    stageTag: '重复合并',
+    title: '重复告警合并吸收',
+    sub: '同键告警累计触发次数，不重复建单',
     table: 'pipeline_fact (platform_alarm_persist)',
     accent: 'var(--obs-muted)',
   },
@@ -256,8 +256,8 @@ const SERVICE_GROUPS: Array<{ id: string; x: number; y: number; data: GroupNodeD
     x: 18,
     y: 36,
     data: {
-      title: 'hos-analysis · 视觉接入与多模态分析服务',
-      badge: 'RequestWriter → hos_observability',
+      title: '视觉分析引擎 · 抽帧与多模态识别',
+      badge: 'hos-analysis',
       accent: 'var(--obs-chart-1)',
       width: 1552,
       height: 534,
@@ -268,22 +268,10 @@ const SERVICE_GROUPS: Array<{ id: string; x: number; y: number; data: GroupNodeD
     x: 1628,
     y: 36,
     data: {
-      title: 'hos-event-hub · 事件标准化与规则引擎',
-      badge: 'PipelineObservations',
+      title: '事件规则中心 · 标准化、裁决与总线投递',
+      badge: 'hos-event-hub',
       accent: 'var(--obs-chart-3)',
-      width: 604,
-      height: 534,
-    },
-  },
-  {
-    id: 'g_mq',
-    x: 2292,
-    y: 36,
-    data: {
-      title: 'RabbitMQ 告警总线',
-      badge: 'exchange',
-      accent: 'var(--obs-success)',
-      width: 270,
+      width: 934,
       height: 534,
     },
   },
@@ -292,9 +280,9 @@ const SERVICE_GROUPS: Array<{ id: string; x: number; y: number; data: GroupNodeD
     x: 2620,
     y: 36,
     data: {
-      title: 'hos-platform · 告警消费、审核与正式上屏',
-      badge: 'PlatformObservationWriter',
-      accent: 'var(--obs-primary)',
+      title: '主平台告警处置 · 接收分流、审核门禁与正式上屏',
+      badge: 'hos-platform',
+      accent: 'var(--obs-chart-5)',
       width: 934,
       height: 534,
     },
@@ -318,11 +306,11 @@ export const EDGE_SPECS: EdgeSpec[] = [
   { id: 'e_rev_det', source: 'n_review', sourceHandle: 'right', target: 'n_detect', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-2)' },
   { id: 'e_det_ing', source: 'n_detect', sourceHandle: 'right', target: 'n_ingest', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-3)' },
   { id: 'e_ing_rule', source: 'n_ingest', sourceHandle: 'right', target: 'n_rule', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-4)' },
-  { id: 'e_rule_mq', source: 'n_rule', sourceHandle: 'right', target: 'n_mq', targetHandle: 'left', kind: 'main', accent: 'var(--obs-success)' },
-  { id: 'e_mq_pcon', source: 'n_mq', sourceHandle: 'right', target: 'n_plat_consume', targetHandle: 'left', kind: 'main', accent: 'var(--obs-success)' },
-  { id: 'e_pcon_prev', source: 'n_plat_consume', sourceHandle: 'right', target: 'n_plat_review', targetHandle: 'left', kind: 'main', accent: 'var(--obs-primary)' },
-  { id: 'e_prev_palm', source: 'n_plat_review', sourceHandle: 'right', target: 'n_plat_alarm', targetHandle: 'left', kind: 'main', accent: 'var(--obs-primary)' },
-  { id: 'e_pcon_palm', source: 'n_plat_consume', sourceHandle: 'top', target: 'n_plat_alarm', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-chart-3)' },
+  { id: 'e_rule_mq', source: 'n_rule', sourceHandle: 'right', target: 'n_mq', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-4)' },
+  { id: 'e_mq_pcon', source: 'n_mq', sourceHandle: 'right', target: 'n_plat_consume', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-5)' },
+  { id: 'e_pcon_prev', source: 'n_plat_consume', sourceHandle: 'right', target: 'n_plat_review', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-5)' },
+  { id: 'e_prev_palm', source: 'n_plat_review', sourceHandle: 'right', target: 'n_plat_alarm', targetHandle: 'left', kind: 'main', accent: 'var(--obs-success)' },
+  { id: 'e_pcon_palm', source: 'n_plat_consume', sourceHandle: 'top', target: 'n_plat_alarm', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-chart-5)' },
   { id: 'e_other_ing', source: 'n_other_src', sourceHandle: 'bottom', target: 'n_ingest', targetHandle: 'top', kind: 'bypass', accent: 'var(--obs-chart-6)' },
   { id: 'e_frame_skip', source: 'n_frame', sourceHandle: 'bottom', target: 's_skip', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-muted)' },
   { id: 'e_scr_nodet', source: 'n_screen', sourceHandle: 'bottom', target: 's_nodet', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-muted)' },
@@ -362,6 +350,24 @@ export function deriveNodeHandles(
   return handles
 }
 
+/** 拓扑兜底：任何被点亮的边，其两端节点都必须处于高亮态，避免中转节点变暗。 */
+function normalizeSpotlightSets(spotlight: ObservabilityTraceResponse | null): {
+  nodeSet: Set<string> | null
+  edgeSet: Set<string> | null
+} {
+  if (!spotlight) return { nodeSet: null, edgeSet: null }
+  const nodeSet = new Set(spotlight.highlight_nodes)
+  const edgeSet = new Set(spotlight.highlight_edges)
+
+  for (const edge of EDGE_SPECS) {
+    if (edgeSet.has(edge.id)) {
+      nodeSet.add(edge.source)
+      nodeSet.add(edge.target)
+    }
+  }
+  return { nodeSet, edgeSet }
+}
+
 /** 根据后端快照、聚光灯状态与用户拖拽后的位置，构建 React Flow 节点列表。 */
 export function buildFlowNodes(
   flow: ObservabilityFlowResponse,
@@ -371,17 +377,7 @@ export function buildFlowNodes(
   customPositions: Partial<Record<ObservabilityNodeId, { x: number; y: number }>>,
 ): Node[] {
   const alertNodeSet = new Set(flow.health.alerts.flatMap((a) => a.node_ids))
-  const spotSet = spotlight ? new Set(spotlight.highlight_nodes) : null
-  if (spotlight && spotSet) {
-    // 拓扑兜底：任何被点亮的边，其两端节点都必须处于高亮态，避免中转节点变暗。
-    const spotEdgeSet = new Set(spotlight.highlight_edges)
-    for (const edge of EDGE_SPECS) {
-      if (spotEdgeSet.has(edge.id)) {
-        spotSet.add(edge.source)
-        spotSet.add(edge.target)
-      }
-    }
-  }
+  const { nodeSet: spotSet } = normalizeSpotlightSets(spotlight)
 
   const n = flow.nodes
   const pos = (id: ObservabilityNodeId) => customPositions[id] || DEFAULT_NODE_POSITIONS[id]
@@ -425,20 +421,25 @@ export function buildFlowNodes(
   const pconP50 = pcon?.extra?.consume_p50_ms as number | null | undefined
   const unknownUsage = Number(review?.extra?.unknown_usage || 0)
   const gapCount = Number(ingest?.extra?.gap_count || 0)
+  const reviewFrames = review?.secondary ?? 0
+  const reviewCalls = review?.primary ?? 0
+  const useConservedReviewFrames = flow.data_source !== 'daily' && reviewFrames > 0
+  const reviewCallsPerFrame =
+    reviewFrames > 0 ? (reviewCalls / reviewFrames).toFixed(1) : flow.kpis.requests_per_frame.toFixed(2)
 
   const stageSpecs: StageSpec[] = [
     {
       nodeId: 'n_cam',
       width: 185,
       height: 122,
-      stageTag: 'SOURCE',
-      title: '视频源接入矩阵',
+      stageTag: '00 · 视频源',
+      title: '视频源接入',
       accent: 'var(--obs-chart-1)',
       mainText: flow.data_source === 'daily' ? `${cam?.secondary ?? 0}` : `${cam?.primary ?? 0}`,
       unitText: flow.data_source === 'daily' ? '台能力设备' : '路活跃',
       sub1:
         flow.data_source === 'daily'
-          ? '日报口径 · 视觉分析设备'
+          ? '按日汇总 · 视觉分析设备'
           : interrupted > 0
             ? `${interrupted} 路拉流中断!`
             : '0 路拉流中断',
@@ -452,49 +453,49 @@ export function buildFlowNodes(
       nodeId: 'n_frame',
       width: 205,
       height: 148,
-      stageTag: '01 · 选帧',
-      title: '抽帧与任务接纳',
+      stageTag: '01 · 抽帧',
+      title: '场景抽帧与接纳',
       accent: 'var(--obs-chart-1)',
       mainText: formatCount(frame?.primary ?? 0),
-      unitText: '送模帧',
+      unitText: '关键帧',
       sub1: `候选 ${formatCount(Number(frame?.extra?.candidate || 0))} → 选中 ${formatCount(frame?.secondary ?? 0)}`,
-      sub2: waitP50 != null ? `等待送模 P50 ${Math.round(waitP50)}ms` : 'FrameSelector · Channel',
+      sub2: waitP50 != null ? `排队等待 P50 ${Math.round(waitP50)}ms` : '场景变化抽帧排队',
     },
     {
       nodeId: 'n_screen',
       width: 205,
       height: 136,
       stageTag: '02A · 初筛',
-      title: '多模态模型初筛',
+      title: '模型快速初筛',
       accent: 'var(--obs-chart-2)',
       mainText: formatCount(screen?.primary ?? 0),
       unitText: '次初筛',
-      sub1: '无候选帧直接终止不进复核',
-      sub2: 'qwen_screening',
+      sub1: '无异常画面直接终止不进复核',
+      sub2: '轻量视觉模型初筛',
     },
     {
       nodeId: 'n_review',
       width: 205,
       height: 140,
       stageTag: '02B · 复核',
-      title: '复核与框定位',
+      title: '二次复核与定位',
       accent: 'var(--obs-chart-2)',
-      mainText: formatCount(review?.primary ?? 0),
-      unitText: '次复核',
-      sub1: `总请求 ${formatCount(flow.kpis.model_requests)} (${flow.kpis.requests_per_frame.toFixed(2)}×/帧)`,
-      sub2: `未知用量 ${formatCount(unknownUsage)} 次`,
+      mainText: formatCount(useConservedReviewFrames ? reviewFrames : reviewCalls),
+      unitText: useConservedReviewFrames ? '帧复核' : '次复核',
+      sub1: `模型调用 ${formatCount(reviewCalls)} 次 (${reviewCallsPerFrame}×/帧)`,
+      sub2: `Token 未返回 ${formatCount(unknownUsage)} 次`,
       warnValue: unknownUsage > 30,
     },
     {
       nodeId: 'n_detect',
       width: 205,
       height: 136,
-      stageTag: '03A · 源推',
-      title: 'Detection 与源推送',
+      stageTag: '03A · 上报',
+      title: '检出汇总上报',
       accent: 'var(--obs-chart-3)',
       mainText: formatCount(detect?.primary ?? 0),
       unitText: '组检出',
-      sub1: '绑定 frame_id ↔ group_key',
+      sub1: '关联帧与检出批次并打包',
       sub2: '带租户/设备推至 RabbitMQ',
     },
     {
@@ -511,8 +512,8 @@ export function buildFlowNodes(
           ? `视觉 ${formatCount(Math.max(0, (ingest?.primary ?? 0) - flow.kpis.non_vision_events))} + 其他 ${formatCount(flow.kpis.non_vision_events)}`
           : pushP50 != null
             ? `持久化去重 · 推送 P50 ${Math.round(pushP50)}ms`
-            : '持久化 ID 去重',
-      sub2: gapCount > 0 ? '存在观测覆盖缺口' : '接收链路完整',
+            : '格式归一与持久化去重',
+      sub2: gapCount > 0 ? '采集曾短暂中断' : '接收链路完整',
       warnValue: gapCount > 0,
     },
     {
@@ -523,8 +524,8 @@ export function buildFlowNodes(
       title: '规则裁决与多源聚合',
       accent: 'var(--obs-chart-4)',
       mainText: formatCount(rule?.primary ?? 0),
-      unitText: '独立结果',
-      sub1: `告警 ${formatCount(flow.kpis.alarms)} · 消息 ${formatCount(flow.kpis.messages)}`,
+      unitText: '条产出',
+      sub1: `告警 ${formatCount(flow.kpis.alarms)} · 通知 ${formatCount(flow.kpis.messages)}`,
       sub2: `多摄像头聚合 ${formatCount(Number(rule?.extra?.multi_source_merged || 0))} 组`,
     },
     {
@@ -533,48 +534,48 @@ export function buildFlowNodes(
       height: 138,
       stageTag: '05 · 投递',
       title: 'RabbitMQ 告警总线',
-      accent: 'var(--obs-success)',
+      accent: 'var(--obs-chart-4)',
       mainText: formatCount(mq?.primary ?? 0),
       unitText: `/ ${formatCount(mq?.secondary ?? 0)} 已发`,
-      sub1: `实际尝试 ${formatCount(Number(mq?.extra?.attempts || 0))} 次 (去重)`,
-      sub2: pubP50 != null ? `结果→发布 P50 ${Math.round(pubP50)}ms` : 'exchange.publish',
+      sub1: `投递尝试 ${formatCount(Number(mq?.extra?.attempts || 0))} 次 (去重)`,
+      sub2: pubP50 != null ? `产出→投递 P50 ${Math.round(pubP50)}ms` : '发送至主平台告警队列',
     },
     {
       nodeId: 'n_plat_consume',
       width: 205,
       height: 140,
-      stageTag: '06 · 消费',
-      title: '平台告警消费接纳',
-      accent: 'var(--obs-primary)',
+      stageTag: '06 · 平台接收',
+      title: '平台告警接收分流',
+      accent: 'var(--obs-chart-5)',
       mainText: formatCount(pcon?.primary ?? 0),
-      unitText: '已接纳',
-      sub1: `进审核 ${formatCount(Number(pcon?.extra?.to_review || 0))} · 直入库 ${formatCount(Number(pcon?.extra?.direct_persist || 0))}`,
-      sub2: pconP50 != null ? `消费处理 P50 ${Math.round(pconP50)}ms` : 'alarm-worker 消费',
+      unitText: '已接收',
+      sub1: `进审核 ${formatCount(Number(pcon?.extra?.to_review || 0))} · 消息/直入 ${formatCount(Number(pcon?.extra?.direct_persist || 0))}`,
+      sub2: pconP50 != null ? `接收处理 P50 ${Math.round(pconP50)}ms` : 'RabbitMQ 消费解析分流',
       warnValue: Number(n.s_plat_drop?.primary || 0) > 0,
     },
     {
       nodeId: 'n_plat_review',
       width: 205,
       height: 140,
-      stageTag: '07 · 审核',
-      title: '人工审核与免审门禁',
-      accent: 'var(--obs-primary)',
+      stageTag: '07 · 审核门禁',
+      title: '人工审核与免审规则',
+      accent: 'var(--obs-chart-5)',
       mainText: formatCount(prev?.primary ?? 0),
-      unitText: '放行落库',
-      sub1: `免审 ${formatCount(Number(prev?.extra?.bypassed || 0))} · 人工通过 ${formatCount(Number(prev?.extra?.approved || 0))}`,
-      sub2: `待审入队 ${formatCount(Number(prev?.extra?.pending || 0))} · 合并 ${formatCount(Number(prev?.extra?.merged || 0))}`,
+      unitText: '审核放行',
+      sub1: `免审规则 ${formatCount(Number(prev?.extra?.bypassed || 0))} · 人工通过 ${formatCount(Number(prev?.extra?.approved || 0))}`,
+      sub2: `待审核 ${formatCount(Number(prev?.extra?.pending || 0))} · 合并 ${formatCount(Number(prev?.extra?.merged || 0))}`,
     },
     {
       nodeId: 'n_plat_alarm',
       width: 205,
       height: 140,
-      stageTag: '08 · 上屏',
+      stageTag: '08 · 正式上屏',
       title: '正式告警落库与上屏',
       accent: 'var(--obs-success)',
       mainText: formatCount(palm?.primary ?? 0),
       unitText: '正式上屏',
-      sub1: `告警 ${formatCount(Number(palm?.extra?.alarms || 0))} · 消息 ${formatCount(Number(palm?.extra?.messages || 0))}`,
-      sub2: 'alarm_events · SSE 实时通知',
+      sub1: `正式告警 ${formatCount(Number(palm?.extra?.alarms || 0))} · 通知 ${formatCount(Number(palm?.extra?.messages || 0))}`,
+      sub2: '落库并触发 SSE 实时推送',
     },
   ]
 
@@ -600,12 +601,12 @@ export function buildFlowNodes(
       nodeId: 's_skip',
       width: 205,
       height: 88,
-      stageTag: '正常收敛',
-      title: '静默滤除 / 通道淘汰',
+      stageTag: '正常滤除',
+      title: '静默滤除 / 队列淘汰',
       accent: 'var(--obs-muted)',
       mainText: formatCount(n.s_skip?.primary ?? 0),
-      unitText: '通道淘汰',
-      sub1: '静默滤除 + 限频/满载淘汰',
+      unitText: '帧已跳过',
+      sub1: '无变化滤除 + 限频满载淘汰',
       handlePos: 'top',
     },
     {
@@ -613,26 +614,26 @@ export function buildFlowNodes(
       width: 205,
       height: 88,
       stageTag: '自然终止',
-      title: '无检出 / 复核驳回',
+      title: '无异常 / 复核排除',
       accent: 'var(--obs-muted)',
       mainText: formatCount(n.s_nodet?.primary ?? 0),
-      unitText: '帧自然终止',
+      unitText: '帧已排除',
       sub1:
         flow.data_source === 'daily'
-          ? '日报合并自然终止统计'
-          : `初筛直停 ${formatCount(Number(n.s_nodet?.extra?.screen_stop || 0))} · 驳回 ${formatCount(Number(n.s_nodet?.extra?.review_reject || 0))}`,
+          ? '按日合并无异常终止统计'
+          : `初筛直停 ${formatCount(Number(n.s_nodet?.extra?.screen_stop || 0))} · 复核排除 ${formatCount(Number(n.s_nodet?.extra?.review_reject || 0))}`,
       handlePos: 'top',
     },
     {
       nodeId: 's_ingerr',
       width: 205,
       height: 88,
-      stageTag: '重复/失败',
-      title: '重复事件 & 接入失败',
+      stageTag: '重复 / 失败',
+      title: '重复去重 & 接入失败',
       accent: 'var(--obs-error)',
       mainText: `${formatCount(n.s_ingerr?.secondary ?? 0)} / ${formatCount(n.s_ingerr?.primary ?? 0)}`,
-      unitText: '重复/失败',
-      sub1: '失败留存 device_id + tenant_id',
+      unitText: '重复 / 失败',
+      sub1: '已记录设备与租户归属',
       handlePos: 'top',
     },
     {
@@ -640,35 +641,35 @@ export function buildFlowNodes(
       width: 205,
       height: 88,
       stageTag: '规则拦截',
-      title: '区域 / 时间 / 条件未中',
+      title: '区域 · 时段 · 条件未命中',
       accent: 'var(--obs-warning)',
       mainText: formatCount(n.s_rfilt?.primary ?? 0),
       unitText: '条被拦截',
-      sub1: 'region / time / condition',
+      sub1: '未满足告警规则条件',
       handlePos: 'top',
     },
     {
       nodeId: 's_dlvfail',
       width: 205,
       height: 88,
-      stageTag: '发送前失败',
-      title: '连接 / 准备 / 序列化',
+      stageTag: '投递异常',
+      title: '连接 / 准备 / 序列化失败',
       accent: 'var(--obs-error)',
       mainText: formatCount(n.s_dlvfail?.primary ?? 0),
       unitText: '次发送前失败',
-      sub1: '仅 prepare / connect / serialize',
+      sub1: '发送前异常（不含重试）',
       handlePos: 'top',
     },
     {
       nodeId: 's_plat_drop',
       width: 205,
       height: 88,
-      stageTag: '消费异常',
-      title: '消费拒收 / 丢弃 / 重入队',
+      stageTag: '接收异常',
+      title: '拒收 / 丢弃 / 待重试',
       accent: 'var(--obs-error)',
       mainText: formatCount(n.s_plat_drop?.primary ?? 0),
-      unitText: '条消费异常',
-      sub1: `拒收/丢弃 ${formatCount(Number(n.s_plat_drop?.extra?.rejected || 0) + Number(n.s_plat_drop?.extra?.dropped || 0))} · 重队 ${formatCount(Number(n.s_plat_drop?.extra?.requeued || 0))}`,
+      unitText: '条接收异常',
+      sub1: `拒收/丢弃 ${formatCount(Number(n.s_plat_drop?.extra?.rejected || 0) + Number(n.s_plat_drop?.extra?.dropped || 0))} · 重试 ${formatCount(Number(n.s_plat_drop?.extra?.requeued || 0))}`,
       handlePos: 'top',
     },
     {
@@ -680,19 +681,19 @@ export function buildFlowNodes(
       accent: 'var(--obs-warning)',
       mainText: formatCount(n.s_plat_rej?.primary ?? 0),
       unitText: '条已驳回',
-      sub1: '误报 / 重复 / 人工忽略',
+      sub1: '误报 / 重复告警 / 人工忽略',
       handlePos: 'top',
     },
     {
       nodeId: 's_plat_dedup',
       width: 205,
       height: 88,
-      stageTag: '去重合并',
-      title: '同 Key 告警去重吸收',
+      stageTag: '重复合并',
+      title: '重复告警合并吸收',
       accent: 'var(--obs-muted)',
       mainText: formatCount(n.s_plat_dedup?.primary ?? 0),
-      unitText: '次去重合并',
-      sub1: '累加触发次数不重复建单',
+      unitText: '次合并',
+      sub1: '同键告警累计频次，不重复建单',
       handlePos: 'top',
     },
   ]
@@ -707,7 +708,7 @@ export function buildFlowNodes(
       accent: 'var(--obs-chart-6)',
       mainText: `+${formatCount(n.n_other_src?.primary ?? 0)}`,
       unitText: '条非视觉事件',
-      sub1: 'MQTT / HTTP / WS / YOLO 汇入',
+      sub1: '物联设备 / 接口 / 算法上报',
       handlePos: 'bottom',
     })
   }
@@ -737,7 +738,7 @@ export function buildFlowEdges(
 ): Edge<PulseEdgeData>[] {
   const edgeById = new Map(flow.edges.map((e) => [e.id, e]))
   const alertEdgeSet = new Set(flow.health.alerts.flatMap((a) => a.edge_ids))
-  const spotEdgeSet = spotlight ? new Set(spotlight.highlight_edges) : null
+  const { edgeSet: spotEdgeSet } = normalizeSpotlightSets(spotlight)
 
   return EDGE_SPECS.filter((spec) => spec.kind !== 'bypass' || sourceScope === 'all').map((spec) => {
     const metric = edgeById.get(spec.id)
