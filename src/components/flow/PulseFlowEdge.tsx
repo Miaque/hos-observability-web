@@ -1,6 +1,7 @@
 import {
   BaseEdge,
   EdgeLabelRenderer,
+  Position,
   getBezierPath,
   type Edge,
   type EdgeProps,
@@ -21,14 +22,23 @@ export function PulseFlowEdge({
   targetPosition,
   data,
 }: EdgeProps<PulseEdge>) {
-  const [edgePath, labelX, labelY] = getBezierPath({
-    sourceX,
-    sourceY,
-    sourcePosition,
-    targetX,
-    targetY,
-    targetPosition,
-  })
+  // 顶对顶跨节点直通弧线（如 06 消费 → 08 上屏免审直入）：显式抬升弧顶，避免同高 Bezier 压在中间节点顶部。
+  const isTopArch = sourcePosition === Position.Top && targetPosition === Position.Top
+  const archControlY = Math.min(sourceY, targetY) - 86
+  const [edgePath, labelX, labelY] = isTopArch
+    ? [
+        `M ${sourceX} ${sourceY} C ${sourceX} ${archControlY}, ${targetX} ${archControlY}, ${targetX} ${targetY}`,
+        (sourceX + targetX) / 2,
+        0.25 * Math.min(sourceY, targetY) + 0.75 * archControlY,
+      ]
+    : getBezierPath({
+        sourceX,
+        sourceY,
+        sourcePosition,
+        targetX,
+        targetY,
+        targetPosition,
+      })
 
   const accent = data?.accent || 'var(--obs-primary)'
   const kind = data?.kind || 'main'

@@ -39,12 +39,12 @@ export function TelemetryStageNode({ data, selected }: NodeProps<StageNode>) {
       }`}
       style={nodeStyle}
     >
-      {data.handles.map((pos) => (
+      {data.handles.map((handle) => (
         <Handle
-          key={pos}
-          id={pos}
-          type={pos === 'left' || pos === 'top' ? 'target' : 'source'}
-          position={POSITION_MAP[pos]}
+          key={`${handle.type}-${handle.id}`}
+          id={handle.id}
+          type={handle.type}
+          position={POSITION_MAP[handle.id]}
           style={{
             width: 10,
             height: 10,

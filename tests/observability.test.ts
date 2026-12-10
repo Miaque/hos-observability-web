@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { buildApiUrl } from '@/api/client'
 import { MOCK_TRACES, buildMockFlow } from '@/api/mockData'
 import { buildSsoAuthorizeUrl, resolveSsoRedirectUri, sha256Base64Url, sha256BytesFallback } from '@/api/sso'
-import { buildFlowEdges, buildFlowNodes } from '@/components/flow/layout'
+import {
+  EDGE_SPECS,
+  buildFlowEdges,
+  buildFlowNodes,
+  type SinkNodeData,
+  type StageNodeData,
+} from '@/components/flow/layout'
 import { formatCount, formatLatency } from '@/utils/format'
 import {
   SSO_BINDING_HEADER,
@@ -68,6 +74,48 @@ describe('observability layout & spotlight', () => {
     const ruleNode = nodes.find((n) => n.id === 'n_rule')
     expect(ruleNode?.data.isSpotlight).toBe(true)
     expect(ruleNode?.data.isDimmed).toBe(false)
+  })
+
+  it('每条拓扑边的 sourceHandle 与 targetHandle 在对应节点上均存在且方向匹配（防止 React Flow 丢弃边）', () => {
+    for (const scope of ['vision', 'all'] as const) {
+      const flow = buildMockFlow('normal', { ...baseParams, source_scope: scope })
+      const nodes = buildFlowNodes(flow, scope, 'n_screen', null, {})
+      const edges = buildFlowEdges(flow, scope, null, true)
+      const nodeMap = new Map(nodes.map((node) => [node.id, node]))
+
+      for (const edge of edges) {
+        const srcNode = nodeMap.get(edge.source)
+        const tgtNode = nodeMap.get(edge.target)
+        expect(srcNode, `${scope}:${edge.id} missing source ${edge.source}`).toBeDefined()
+        expect(tgtNode, `${scope}:${edge.id} missing target ${edge.target}`).toBeDefined()
+
+        const hasHandle = (node: typeof srcNode, handleId: string | null | undefined, expectedType: 'source' | 'target') => {
+          if (!node) return false
+          if (node.type === 'telemetryStage') {
+            const data = node.data as StageNodeData
+            return data.handles.some((h) => h.id === handleId && h.type === expectedType)
+          }
+          if (node.type === 'branchSink') {
+            const data = node.data as SinkNodeData
+            const actualType = data.handlePos === 'bottom' ? 'source' : 'target'
+            return data.handlePos === handleId && actualType === expectedType
+          }
+          return false
+        }
+
+        expect(
+          hasHandle(srcNode, edge.sourceHandle, 'source'),
+          `${scope}:${edge.id} source ${edge.source} lacks source handle "${edge.sourceHandle}"`,
+        ).toBe(true)
+        expect(
+          hasHandle(tgtNode, edge.targetHandle, 'target'),
+          `${scope}:${edge.id} target ${edge.target} lacks target handle "${edge.targetHandle}"`,
+        ).toBe(true)
+      }
+    }
+
+    // 显式校验 06 消费 → 08 上屏的免审/消息直通顶弧
+    expect(EDGE_SPECS.some((e) => e.id === 'e_pcon_palm')).toBe(true)
   })
 
   it('API URL 构建忽略空查询参数，格式化输出不包含时区文案', () => {

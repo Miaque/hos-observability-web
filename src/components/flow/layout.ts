@@ -18,6 +18,13 @@ export interface GroupNodeData extends Record<string, unknown> {
   height: number
 }
 
+export type HandleSide = 'top' | 'right' | 'bottom' | 'left'
+
+export interface NodeHandleSpec {
+  id: HandleSide
+  type: 'source' | 'target'
+}
+
 interface StageSpec {
   nodeId: ObservabilityNodeId
   width: number
@@ -29,11 +36,11 @@ interface StageSpec {
   unitText: string
   sub1: string
   sub2: string
-  handles: Array<'top' | 'right' | 'bottom' | 'left'>
   warnValue?: boolean
 }
 
 export interface StageNodeData extends StageSpec, Record<string, unknown> {
+  handles: NodeHandleSpec[]
   isAlert: boolean
   isDimmed: boolean
   isSpotlight: boolean
@@ -328,6 +335,33 @@ export const EDGE_SPECS: EdgeSpec[] = [
   { id: 'e_palm_dedup', source: 'n_plat_alarm', sourceHandle: 'bottom', target: 's_plat_dedup', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-muted)' },
 ]
 
+/** 根据当前视角可见的 EDGE_SPECS 自动推导每个节点的全部锚点与方向，确保锚点与边定义永不脱节。 */
+export function deriveNodeHandles(
+  nodeId: ObservabilityNodeId,
+  sourceScope: ObservabilitySourceScope,
+): NodeHandleSpec[] {
+  const handles: NodeHandleSpec[] = []
+  const seen = new Set<string>()
+  for (const edge of EDGE_SPECS) {
+    if (edge.kind === 'bypass' && sourceScope !== 'all') continue
+    if (edge.source === nodeId) {
+      const key = `source:${edge.sourceHandle}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        handles.push({ id: edge.sourceHandle, type: 'source' })
+      }
+    }
+    if (edge.target === nodeId) {
+      const key = `target:${edge.targetHandle}`
+      if (!seen.has(key)) {
+        seen.add(key)
+        handles.push({ id: edge.targetHandle, type: 'target' })
+      }
+    }
+  }
+  return handles
+}
+
 /** 根据后端快照、聚光灯状态与用户拖拽后的位置，构建 React Flow 节点列表。 */
 export function buildFlowNodes(
   flow: ObservabilityFlowResponse,
@@ -412,7 +446,6 @@ export function buildFlowNodes(
         flow.data_source === 'daily'
           ? '活跃路数见 24h 内实时视图'
           : `已接入能力设备 ${cam?.secondary ?? 0} 台`,
-      handles: ['right'],
       warnValue: interrupted > 0,
     },
     {
@@ -426,7 +459,6 @@ export function buildFlowNodes(
       unitText: '送模帧',
       sub1: `候选 ${formatCount(Number(frame?.extra?.candidate || 0))} → 选中 ${formatCount(frame?.secondary ?? 0)}`,
       sub2: waitP50 != null ? `等待送模 P50 ${Math.round(waitP50)}ms` : 'FrameSelector · Channel',
-      handles: ['left', 'right', 'bottom'],
     },
     {
       nodeId: 'n_screen',
@@ -439,7 +471,6 @@ export function buildFlowNodes(
       unitText: '次初筛',
       sub1: '无候选帧直接终止不进复核',
       sub2: 'qwen_screening',
-      handles: ['left', 'right', 'bottom'],
     },
     {
       nodeId: 'n_review',
@@ -452,7 +483,6 @@ export function buildFlowNodes(
       unitText: '次复核',
       sub1: `总请求 ${formatCount(flow.kpis.model_requests)} (${flow.kpis.requests_per_frame.toFixed(2)}×/帧)`,
       sub2: `未知用量 ${formatCount(unknownUsage)} 次`,
-      handles: ['left', 'right', 'bottom'],
       warnValue: unknownUsage > 30,
     },
     {
@@ -466,7 +496,6 @@ export function buildFlowNodes(
       unitText: '组检出',
       sub1: '绑定 frame_id ↔ group_key',
       sub2: '带租户/设备推至 RabbitMQ',
-      handles: ['left', 'right'],
     },
     {
       nodeId: 'n_ingest',
@@ -484,7 +513,6 @@ export function buildFlowNodes(
             ? `持久化去重 · 推送 P50 ${Math.round(pushP50)}ms`
             : '持久化 ID 去重',
       sub2: gapCount > 0 ? '存在观测覆盖缺口' : '接收链路完整',
-      handles: sourceScope === 'all' ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom'],
       warnValue: gapCount > 0,
     },
     {
@@ -498,7 +526,6 @@ export function buildFlowNodes(
       unitText: '独立结果',
       sub1: `告警 ${formatCount(flow.kpis.alarms)} · 消息 ${formatCount(flow.kpis.messages)}`,
       sub2: `多摄像头聚合 ${formatCount(Number(rule?.extra?.multi_source_merged || 0))} 组`,
-      handles: ['left', 'right', 'bottom'],
     },
     {
       nodeId: 'n_mq',
@@ -511,7 +538,6 @@ export function buildFlowNodes(
       unitText: `/ ${formatCount(mq?.secondary ?? 0)} 已发`,
       sub1: `实际尝试 ${formatCount(Number(mq?.extra?.attempts || 0))} 次 (去重)`,
       sub2: pubP50 != null ? `结果→发布 P50 ${Math.round(pubP50)}ms` : 'exchange.publish',
-      handles: ['left', 'right', 'bottom'],
     },
     {
       nodeId: 'n_plat_consume',
@@ -524,7 +550,6 @@ export function buildFlowNodes(
       unitText: '已接纳',
       sub1: `进审核 ${formatCount(Number(pcon?.extra?.to_review || 0))} · 直入库 ${formatCount(Number(pcon?.extra?.direct_persist || 0))}`,
       sub2: pconP50 != null ? `消费处理 P50 ${Math.round(pconP50)}ms` : 'alarm-worker 消费',
-      handles: ['top', 'left', 'right', 'bottom'],
       warnValue: Number(n.s_plat_drop?.primary || 0) > 0,
     },
     {
@@ -538,7 +563,6 @@ export function buildFlowNodes(
       unitText: '放行落库',
       sub1: `免审 ${formatCount(Number(prev?.extra?.bypassed || 0))} · 人工通过 ${formatCount(Number(prev?.extra?.approved || 0))}`,
       sub2: `待审入队 ${formatCount(Number(prev?.extra?.pending || 0))} · 合并 ${formatCount(Number(prev?.extra?.merged || 0))}`,
-      handles: ['left', 'right', 'bottom'],
     },
     {
       nodeId: 'n_plat_alarm',
@@ -551,7 +575,6 @@ export function buildFlowNodes(
       unitText: '正式上屏',
       sub1: `告警 ${formatCount(Number(palm?.extra?.alarms || 0))} · 消息 ${formatCount(Number(palm?.extra?.messages || 0))}`,
       sub2: 'alarm_events · SSE 实时通知',
-      handles: ['top', 'left', 'bottom'],
     },
   ]
 
@@ -564,7 +587,11 @@ export function buildFlowNodes(
     initialWidth: spec.width,
     initialHeight: spec.height,
     selected: selectedNodeId === spec.nodeId,
-    data: { ...spec, ...stateFlags(spec.nodeId) },
+    data: {
+      ...spec,
+      handles: deriveNodeHandles(spec.nodeId, sourceScope),
+      ...stateFlags(spec.nodeId),
+    },
     zIndex: 10,
   }))
 
