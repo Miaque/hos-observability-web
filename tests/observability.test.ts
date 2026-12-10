@@ -32,6 +32,12 @@ describe('observability layout & spotlight', () => {
     const allEdges = buildFlowEdges(allFlow, 'all', null, true)
     expect(allNodes.some((n) => n.id === 'n_other_src')).toBe(true)
     expect(allEdges.some((e) => e.id === 'e_other_ing')).toBe(true)
+    expect(allNodes.some((n) => n.id === 'g_platform')).toBe(true)
+    expect(allNodes.some((n) => n.id === 'n_plat_consume')).toBe(true)
+    expect(allNodes.some((n) => n.id === 'n_plat_review')).toBe(true)
+    expect(allNodes.some((n) => n.id === 'n_plat_alarm')).toBe(true)
+    expect(allEdges.some((e) => e.id === 'e_mq_pcon')).toBe(true)
+    expect(allEdges.some((e) => e.id === 'e_prev_palm')).toBe(true)
   })
 
   it('初筛直停聚光灯点亮 e_scr_nodet 并暗化复核节点 n_review', () => {

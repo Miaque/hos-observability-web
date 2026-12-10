@@ -152,6 +152,7 @@ export function BottomTelemetryDock({
     model_request_ms: { max: 6000, color: 'var(--obs-chart-2)' },
     push_to_standard_ms: { max: 1000, color: 'var(--obs-chart-3)' },
     result_to_publish_ms: { max: 500, color: 'var(--obs-success)' },
+    mq_to_platform_ms: { max: 500, color: 'var(--obs-primary)' },
   }
 
   const totalLost = integrity.gaps.reduce((acc, g) => acc + g.lost, 0)
@@ -194,8 +195,8 @@ export function BottomTelemetryDock({
             <span className="font-semibold text-[var(--obs-fg)]">各阶段耗时分布 (P50 / P95)</span>
             <span className="font-mono text-[var(--obs-muted)]">pipeline_daily</span>
           </div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-            {latencies.map((item) => {
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+            {latencies.map((item, idx) => {
               const cfg = latencyMaxMap[item.stage] || { max: 3000, color: 'var(--obs-primary)' }
               const barColor =
                 item.stage === 'model_request_ms' && (item.median_ms ?? 0) > 2000
@@ -204,8 +205,9 @@ export function BottomTelemetryDock({
               const p50Pct = item.median_ms ? Math.min(100, (item.median_ms / cfg.max) * 100) : 0
               const p95Pct = item.p95_ms ? Math.min(100, (item.p95_ms / cfg.max) * 100) : 0
               const pair = formatLatencyPair(item.median_ms, item.p95_ms)
+              const fullWidth = latencies.length % 2 === 1 && idx === latencies.length - 1
               return (
-                <div key={item.stage} className="space-y-1">
+                <div key={item.stage} className={`space-y-0.5 ${fullWidth ? 'col-span-2' : ''}`}>
                   <div className="flex flex-nowrap justify-between gap-1 whitespace-nowrap">
                     <span className="text-[var(--obs-muted)] truncate">{item.label}</span>
                     <span className="mono-num shrink-0">
@@ -239,11 +241,12 @@ export function BottomTelemetryDock({
               {integrityBadgeText}
             </span>
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             {integrity.heartbeats.map((hb) => {
               const hasGapForHub = integrity.status === 'gap_detected' && hb.service === 'hos-event-hub'
               const demoSec = demoMode
-                ? (hb.service === 'hos-analysis' ? 10 : 6) + (demoPulseTick % 5)
+                ? (hb.service === 'hos-analysis' ? 10 : hb.service === 'hos-event-hub' ? 6 : 4) +
+                  (demoPulseTick % 5)
                 : undefined
               return (
                 <div
@@ -259,7 +262,7 @@ export function BottomTelemetryDock({
                   >
                     {hasGapForHub
                       ? `▲ 刚恢复 · 曾丢 ${totalLost} 条`
-                      : `${hb.healthy ? '● 正常' : '▲ 滞后'} · ${hb.process_count} 进程 · ${formatHeartbeatSeen(hb.last_seen_at, demoSec)}`}
+                      : `${hb.healthy ? '● 正常' : '▲ 未接入/滞后'} · ${hb.process_count} 进程 · ${formatHeartbeatSeen(hb.last_seen_at, demoSec)}`}
                   </span>
                 </div>
               )

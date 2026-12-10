@@ -16,11 +16,17 @@ export type ObservabilityNodeId =
   | 'n_ingest'
   | 'n_rule'
   | 'n_mq'
+  | 'n_plat_consume'
+  | 'n_plat_review'
+  | 'n_plat_alarm'
   | 's_skip'
   | 's_nodet'
   | 's_ingerr'
   | 's_rfilt'
   | 's_dlvfail'
+  | 's_plat_drop'
+  | 's_plat_rej'
+  | 's_plat_dedup'
 
 export interface ApiResponse<T> {
   code: number
@@ -91,6 +97,9 @@ export interface FlowKpiSummary {
   published_results: number
   publish_attempts: number
   publish_rate: number
+  platform_consumed?: number
+  platform_review_passed?: number
+  platform_alarms_created?: number
   e2e_median_ms: number | null
 }
 
@@ -164,7 +173,14 @@ export interface StageDetailResponse {
 
 export interface RecentTraceItem {
   identity: string
-  category: 'alarm' | 'screen_stop' | 'rule_filtered' | 'ingest_failure'
+  category:
+    | 'alarm'
+    | 'screen_stop'
+    | 'rule_filtered'
+    | 'ingest_failure'
+    | 'platform_alarm'
+    | 'platform_rejected'
+    | 'platform_dropped'
   title: string
   occurred_at: string
   summary: string
@@ -194,7 +210,7 @@ export interface TraceSummary {
 export interface TraceStepItem {
   occurred_at: string
   kind: string
-  service: 'hos-analysis' | 'hos-event-hub'
+  service: 'hos-analysis' | 'hos-event-hub' | 'hos-platform'
   node_id: string
   fact_id: string
   outcome: string | null
@@ -212,7 +228,7 @@ export interface ObservabilityTraceResponse {
 }
 
 export interface ServiceHeartbeatItem {
-  service: 'hos-analysis' | 'hos-event-hub'
+  service: 'hos-analysis' | 'hos-event-hub' | 'hos-platform'
   last_seen_at: string | null
   healthy: boolean
   process_count: number

@@ -316,6 +316,24 @@ export function buildMockFlow(
   const ruleFilt = s(seed.ruleFilt)
   const preFail = s(seed.prePublishFail)
 
+  // hos-platform P0 前三阶段演示数据（消费接纳 → 人工/免审门禁 → 正式落库与去重合并）
+  const pconDrop = Math.max(0, Math.round(published * 0.02))
+  const pconAccepted = Math.max(0, published - pconDrop)
+  const pconDirect = Math.min(pconAccepted, messages)
+  const pconToReview = Math.max(0, pconAccepted - pconDirect)
+  const prevRejected = Math.round(pconToReview * 0.14)
+  const prevPending = Math.round(pconToReview * 0.08)
+  const prevPassed = Math.max(0, pconToReview - prevRejected - prevPending)
+  const prevBypassed = Math.round(prevPassed * 0.65)
+  const prevApproved = Math.max(0, prevPassed - prevBypassed)
+  const palmTotalIn = pconDirect + prevPassed
+  const palmDedup = Math.round(palmTotalIn * 0.12)
+  const palmCreated = Math.max(0, palmTotalIn - palmDedup)
+  const palmMessages = Math.min(palmCreated, pconDirect)
+  const palmAlarms = Math.max(0, palmCreated - palmMessages)
+  const pconP50 = 24
+  const pconP95 = 78
+
   const alerts =
     seed.alertCode && seed.alertNodes && seed.alertEdges
       ? [
@@ -359,7 +377,10 @@ export function buildMockFlow(
       published_results: published,
       publish_attempts: attempts,
       publish_rate: Number((published / Math.max(1, results)).toFixed(4)),
-      e2e_median_ms: seed.waitP50 + seed.llmP50 + seed.pushP50 + seed.pubP50,
+      platform_consumed: pconAccepted,
+      platform_review_passed: prevPassed,
+      platform_alarms_created: palmCreated,
+      e2e_median_ms: seed.waitP50 + seed.llmP50 + seed.pushP50 + seed.pubP50 + pconP50,
     },
     nodes: {
       n_cam: {
@@ -427,6 +448,55 @@ export function buildMockFlow(
         extra: { by_reason: { region: Math.round(ruleFilt * 0.5), time: Math.round(ruleFilt * 0.29), condition: Math.max(0, ruleFilt - Math.round(ruleFilt * 0.79)) } },
       },
       s_dlvfail: { status: preFail > 0 ? 'error' : 'muted', primary: preFail, secondary: 0, extra: {} },
+      n_plat_consume: {
+        status: pconDrop > 0 ? 'warn' : 'ok',
+        primary: pconAccepted,
+        secondary: pconToReview,
+        extra: {
+          to_review: pconToReview,
+          direct_persist: pconDirect,
+          rejected: 0,
+          dropped: pconDrop,
+          requeued: 0,
+          consume_p50_ms: pconP50,
+        },
+      },
+      n_plat_review: {
+        status: 'ok',
+        primary: prevPassed,
+        secondary: prevPending,
+        extra: {
+          bypassed: prevBypassed,
+          approved: prevApproved,
+          pending: prevPending,
+          merged: Math.round(pconToReview * 0.05),
+          rejected: prevRejected,
+        },
+      },
+      n_plat_alarm: {
+        status: 'ok',
+        primary: palmCreated,
+        secondary: palmDedup,
+        extra: { alarms: palmAlarms, messages: palmMessages, dedup_merged: palmDedup },
+      },
+      s_plat_drop: {
+        status: pconDrop > 0 ? 'error' : 'muted',
+        primary: pconDrop,
+        secondary: 0,
+        extra: { rejected: 0, dropped: pconDrop, requeued: 0 },
+      },
+      s_plat_rej: {
+        status: 'muted',
+        primary: prevRejected,
+        secondary: 0,
+        extra: { by_reason: { false_alarm: prevRejected } },
+      },
+      s_plat_dedup: {
+        status: 'muted',
+        primary: palmDedup,
+        secondary: Math.round(pconToReview * 0.05),
+        extra: {},
+      },
     },
     edges: [
       {
@@ -541,12 +611,69 @@ export function buildMockFlow(
         status: preFail > 0 ? 'error' : 'muted',
         label: `发送前失败 ${preFail}`,
       },
+      {
+        id: 'e_mq_pcon',
+        volume: pconAccepted + pconDrop,
+        median_ms: pconP50,
+        p95_ms: pconP95,
+        status: pconDrop > 0 ? 'warn' : 'ok',
+        label: `${formatCount(pconAccepted)} 消费 · ${pconP50}ms`,
+      },
+      {
+        id: 'e_pcon_drop',
+        volume: pconDrop,
+        median_ms: null,
+        p95_ms: null,
+        status: pconDrop > 0 ? 'error' : 'muted',
+        label: `拒收/丢弃 ${pconDrop} · 重队 0`,
+      },
+      {
+        id: 'e_pcon_prev',
+        volume: pconToReview,
+        median_ms: null,
+        p95_ms: null,
+        status: 'ok',
+        label: `入审核 ${formatCount(pconToReview)}`,
+      },
+      {
+        id: 'e_prev_rej',
+        volume: prevRejected,
+        median_ms: null,
+        p95_ms: null,
+        status: 'muted',
+        label: `驳回 ${formatCount(prevRejected)}`,
+      },
+      {
+        id: 'e_prev_palm',
+        volume: prevPassed,
+        median_ms: 820,
+        p95_ms: 4200,
+        status: 'ok',
+        label: `放行 ${formatCount(prevPassed)}`,
+      },
+      {
+        id: 'e_pcon_palm',
+        volume: pconDirect,
+        median_ms: null,
+        p95_ms: null,
+        status: 'ok',
+        label: `直入 ${formatCount(pconDirect)}`,
+      },
+      {
+        id: 'e_palm_dedup',
+        volume: palmDedup,
+        median_ms: null,
+        p95_ms: null,
+        status: 'muted',
+        label: `去重合并 ${formatCount(palmDedup)}`,
+      },
     ],
     latencies: [
       { stage: 'wait_to_model_ms', label: '等待送模', median_ms: seed.waitP50, p95_ms: seed.waitP95, sample_count: sent },
       { stage: 'model_request_ms', label: '模型推理', median_ms: seed.llmP50, p95_ms: seed.llmP95, sample_count: totalReqs },
       { stage: 'push_to_standard_ms', label: '推送→标准', median_ms: seed.pushP50, p95_ms: seed.pushP95, sample_count: stdEvents },
       { stage: 'result_to_publish_ms', label: '产出→发布', median_ms: seed.pubP50, p95_ms: seed.pubP95, sample_count: published },
+      { stage: 'mq_to_platform_ms', label: '消费→落库', median_ms: pconP50, p95_ms: pconP95, sample_count: pconAccepted },
     ],
   }
 }
@@ -581,6 +708,7 @@ export function buildMockIntegrity(scenario: DemoScenario): ObservabilityIntegri
     heartbeats: [
       { service: 'hos-analysis', last_seen_at: new Date(now - 12_000).toISOString(), healthy: true, process_count: 2 },
       { service: 'hos-event-hub', last_seen_at: new Date(now - 8_000).toISOString(), healthy: true, process_count: 2 },
+      { service: 'hos-platform', last_seen_at: new Date(now - 5_000).toISOString(), healthy: true, process_count: 2 },
     ],
     gaps: hasGap
       ? [
@@ -617,8 +745,8 @@ export const MOCK_TRACES: Record<string, ObservabilityTraceResponse> = {
       published_results: 1,
       cameras: [{ camera_id: 'cam-02', label: '通道-CAM02', site_name: 'A区北门主入口' }],
     },
-    highlight_nodes: ['n_cam', 'n_frame', 'n_screen', 'n_review', 'n_detect', 'n_ingest', 'n_rule', 'n_mq'],
-    highlight_edges: ['e_cam_frame', 'e_frame_scr', 'e_scr_rev', 'e_rev_det', 'e_det_ing', 'e_ing_rule', 'e_rule_mq'],
+    highlight_nodes: ['n_cam', 'n_frame', 'n_screen', 'n_review', 'n_detect', 'n_ingest', 'n_rule', 'n_mq', 'n_plat_consume', 'n_plat_review', 'n_plat_alarm'],
+    highlight_edges: ['e_cam_frame', 'e_frame_scr', 'e_scr_rev', 'e_rev_det', 'e_det_ing', 'e_ing_rule', 'e_rule_mq', 'e_mq_pcon', 'e_pcon_prev', 'e_prev_palm'],
     steps: [
       { occurred_at: '2026-12-03T13:51:04.110+08:00', kind: 'selected_frame', service: 'hos-analysis', node_id: 'n_frame', fact_id: 'frm_20261203_091422_a8f1', outcome: 'scene_change', title: '场景变化选中帧', meta: { site: 'A区北门主入口' } },
       { occurred_at: '2026-12-03T13:51:04.390+08:00', kind: 'frame_admission', service: 'hos-analysis', node_id: 'n_frame', fact_id: 'tsk_8819c', outcome: 'queued', title: '正式接纳为检测任务 (等待 280ms)', meta: {} },
@@ -630,6 +758,9 @@ export const MOCK_TRACES: Record<string, ObservabilityTraceResponse> = {
       { occurred_at: '2026-12-03T13:51:09.020+08:00', kind: 'rule_result', service: 'hos-event-hub', node_id: 'n_rule', fact_id: 'alt_55012', outcome: 'alarm', title: '命中规则生成告警', meta: { alert_id: 'alt_55012' } },
       { occurred_at: '2026-12-03T13:51:09.060+08:00', kind: 'alert_publish_attempt', service: 'hos-event-hub', node_id: 'n_mq', fact_id: 'att_01', outcome: 'failed', title: 'RabbitMQ 首次尝试瞬断失败', meta: { published: false } },
       { occurred_at: '2026-12-03T13:51:09.280+08:00', kind: 'alert_publish_attempt', service: 'hos-event-hub', node_id: 'n_mq', fact_id: 'att_02', outcome: 'published', title: '二次重试投递成功 (业务去重计 1)', meta: { published: true } },
+      { occurred_at: '2026-12-03T13:51:09.302+08:00', kind: 'platform_alarm_consume', service: 'hos-platform', node_id: 'n_plat_consume', fact_id: 'pcon_55012', outcome: 'to_review', title: '主平台消费接纳并转入审核门禁 (22ms)', meta: { alert_id: 'alt_55012' } },
+      { occurred_at: '2026-12-03T13:51:09.318+08:00', kind: 'platform_alarm_review', service: 'hos-platform', node_id: 'n_plat_review', fact_id: 'rev_55012:bypassed', outcome: 'bypassed', title: '命中免审规则自动放行', meta: { review_id: 'rev_55012' } },
+      { occurred_at: '2026-12-03T13:51:09.335+08:00', kind: 'platform_alarm_persist', service: 'hos-platform', node_id: 'n_plat_alarm', fact_id: 'alm_90012:created', outcome: 'created_alarm', title: '正式告警落库并触发实时上屏', meta: { alarm_id: 'alm_90012' } },
     ],
   },
   alt_55089: {
@@ -751,11 +882,17 @@ export function buildMockStageDetail(
     n_ingest: '接收与事件标准化',
     n_rule: '规则裁决与多源聚合',
     n_mq: 'RabbitMQ 告警总线',
+    n_plat_consume: '平台告警消费接纳',
+    n_plat_review: '人工审核与免审门禁',
+    n_plat_alarm: '正式告警落库与上屏',
     s_skip: '静默滤除 / 通道淘汰',
     s_nodet: '无检出 / 复核驳回',
     s_ingerr: '重复事件 & 接入失败',
     s_rfilt: '规则拦截分流',
     s_dlvfail: '发送前投递失败',
+    s_plat_drop: '消费拒收 / 丢弃 / 重入队',
+    s_plat_rej: '人工 / 视觉审核驳回',
+    s_plat_dedup: '同 Key 告警去重吸收',
   }
 
   const breakdownsMap: Partial<Record<ObservabilityNodeId, StageDetailResponse['breakdowns']>> = {
@@ -802,6 +939,12 @@ export function buildMockStageDetail(
     s_ingerr: ['区分重复推送（无害去重）与接入失败（需按 device_id 排查资产或载荷）。'],
     s_rfilt: ['rule_decision.trace 完整记录 region/time/condition 未命中原因，消除误判漏报。'],
     s_dlvfail: ['独立展示 Broker 连接与序列化阶段错误，保障发布口径严谨。'],
+    n_plat_consume: ['消费 RabbitMQ 告警消息后按审核开关与类别分流，永久失败与临时重入队独立统计。'],
+    n_plat_review: ['汇总人工审核通过、免审规则自动放行、待审队列与驳回拦截状态。'],
+    n_plat_alarm: ['记录正式告警与消息落库及 SSE 实时上屏，同 dedup_key 活动告警仅累加触发次数。'],
+    s_plat_drop: ['定位“MQ 已发送但平台无告警”的边界原因：格式校验拒收、设备缺失丢弃或临时异常重入队。'],
+    s_plat_rej: ['按误报 / 重复 / 忽略拆分审核驳回原因，用于反向优化上游视觉模型准确率。'],
+    s_plat_dedup: ['同 dedup_key 合并吸收不产生重复告警单，保持运营工作台清爽。'],
   }
 
   return {

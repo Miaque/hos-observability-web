@@ -131,6 +131,27 @@ export const NODE_STATIC_META: Record<ObservabilityNodeId, NodeStaticMeta> = {
     table: 'alert_publish_attempt',
     accent: 'var(--obs-success)',
   },
+  n_plat_consume: {
+    stageTag: '06 · 消费',
+    title: '平台告警消费接纳',
+    sub: 'alarm-worker · MQ Consumer',
+    table: 'pipeline_fact (platform_alarm_consume)',
+    accent: 'var(--obs-primary)',
+  },
+  n_plat_review: {
+    stageTag: '07 · 审核',
+    title: '人工审核与免审门禁',
+    sub: 'AlarmReviewService · 免审规则',
+    table: 'pipeline_fact (platform_alarm_review)',
+    accent: 'var(--obs-primary)',
+  },
+  n_plat_alarm: {
+    stageTag: '08 · 上屏',
+    title: '正式告警落库与上屏',
+    sub: 'AlarmEventService · SSE 上屏',
+    table: 'pipeline_fact (platform_alarm_persist)',
+    accent: 'var(--obs-success)',
+  },
   s_skip: {
     stageTag: '正常收敛',
     title: '静默滤除 / 通道淘汰',
@@ -166,6 +187,27 @@ export const NODE_STATIC_META: Record<ObservabilityNodeId, NodeStaticMeta> = {
     table: 'delivery_failure',
     accent: 'var(--obs-error)',
   },
+  s_plat_drop: {
+    stageTag: '消费异常',
+    title: '消费拒收 / 丢弃 / 重入队',
+    sub: '校验失败 · 设备缺失 · 临时重队',
+    table: 'pipeline_fact (platform_alarm_consume)',
+    accent: 'var(--obs-error)',
+  },
+  s_plat_rej: {
+    stageTag: '审核驳回',
+    title: '人工 / 视觉审核驳回',
+    sub: '误报 · 重复 · 人工忽略',
+    table: 'pipeline_fact (platform_alarm_review)',
+    accent: 'var(--obs-warning)',
+  },
+  s_plat_dedup: {
+    stageTag: '去重合并',
+    title: '同 Key 告警去重吸收',
+    sub: '累加 occurrence_count 不重复建单',
+    table: 'pipeline_fact (platform_alarm_persist)',
+    accent: 'var(--obs-muted)',
+  },
 }
 
 export interface PulseEdgeData extends Record<string, unknown> {
@@ -188,11 +230,17 @@ export const DEFAULT_NODE_POSITIONS: Record<ObservabilityNodeId, { x: number; y:
   n_ingest: { x: 1665, y: 208 },
   n_rule: { x: 1995, y: 202 },
   n_mq: { x: 2325, y: 208 },
+  n_plat_consume: { x: 2655, y: 206 },
+  n_plat_review: { x: 2985, y: 206 },
+  n_plat_alarm: { x: 3315, y: 206 },
   s_skip: { x: 345, y: 452 },
   s_nodet: { x: 840, y: 452 },
   s_ingerr: { x: 1665, y: 452 },
   s_rfilt: { x: 1995, y: 452 },
   s_dlvfail: { x: 2325, y: 452 },
+  s_plat_drop: { x: 2655, y: 452 },
+  s_plat_rej: { x: 2985, y: 452 },
+  s_plat_dedup: { x: 3315, y: 452 },
 }
 
 const SERVICE_GROUPS: Array<{ id: string; x: number; y: number; data: GroupNodeData }> = [
@@ -225,10 +273,22 @@ const SERVICE_GROUPS: Array<{ id: string; x: number; y: number; data: GroupNodeD
     x: 2292,
     y: 36,
     data: {
-      title: 'RabbitMQ 投递终点',
+      title: 'RabbitMQ 告警总线',
       badge: 'exchange',
       accent: 'var(--obs-success)',
       width: 270,
+      height: 534,
+    },
+  },
+  {
+    id: 'g_platform',
+    x: 2620,
+    y: 36,
+    data: {
+      title: 'hos-platform · 告警消费、审核与正式上屏',
+      badge: 'PlatformObservationWriter',
+      accent: 'var(--obs-primary)',
+      width: 934,
       height: 534,
     },
   },
@@ -252,6 +312,10 @@ export const EDGE_SPECS: EdgeSpec[] = [
   { id: 'e_det_ing', source: 'n_detect', sourceHandle: 'right', target: 'n_ingest', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-3)' },
   { id: 'e_ing_rule', source: 'n_ingest', sourceHandle: 'right', target: 'n_rule', targetHandle: 'left', kind: 'main', accent: 'var(--obs-chart-4)' },
   { id: 'e_rule_mq', source: 'n_rule', sourceHandle: 'right', target: 'n_mq', targetHandle: 'left', kind: 'main', accent: 'var(--obs-success)' },
+  { id: 'e_mq_pcon', source: 'n_mq', sourceHandle: 'right', target: 'n_plat_consume', targetHandle: 'left', kind: 'main', accent: 'var(--obs-success)' },
+  { id: 'e_pcon_prev', source: 'n_plat_consume', sourceHandle: 'right', target: 'n_plat_review', targetHandle: 'left', kind: 'main', accent: 'var(--obs-primary)' },
+  { id: 'e_prev_palm', source: 'n_plat_review', sourceHandle: 'right', target: 'n_plat_alarm', targetHandle: 'left', kind: 'main', accent: 'var(--obs-primary)' },
+  { id: 'e_pcon_palm', source: 'n_plat_consume', sourceHandle: 'top', target: 'n_plat_alarm', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-chart-3)' },
   { id: 'e_other_ing', source: 'n_other_src', sourceHandle: 'bottom', target: 'n_ingest', targetHandle: 'top', kind: 'bypass', accent: 'var(--obs-chart-6)' },
   { id: 'e_frame_skip', source: 'n_frame', sourceHandle: 'bottom', target: 's_skip', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-muted)' },
   { id: 'e_scr_nodet', source: 'n_screen', sourceHandle: 'bottom', target: 's_nodet', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-muted)' },
@@ -259,6 +323,9 @@ export const EDGE_SPECS: EdgeSpec[] = [
   { id: 'e_ing_err', source: 'n_ingest', sourceHandle: 'bottom', target: 's_ingerr', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-error)' },
   { id: 'e_rule_filt', source: 'n_rule', sourceHandle: 'bottom', target: 's_rfilt', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-warning)' },
   { id: 'e_mq_fail', source: 'n_mq', sourceHandle: 'bottom', target: 's_dlvfail', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-error)' },
+  { id: 'e_pcon_drop', source: 'n_plat_consume', sourceHandle: 'bottom', target: 's_plat_drop', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-error)' },
+  { id: 'e_prev_rej', source: 'n_plat_review', sourceHandle: 'bottom', target: 's_plat_rej', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-warning)' },
+  { id: 'e_palm_dedup', source: 'n_plat_alarm', sourceHandle: 'bottom', target: 's_plat_dedup', targetHandle: 'top', kind: 'branch', accent: 'var(--obs-muted)' },
 ]
 
 /** 根据后端快照、聚光灯状态与用户拖拽后的位置，构建 React Flow 节点列表。 */
@@ -313,11 +380,15 @@ export function buildFlowNodes(
   const ingest = n.n_ingest
   const rule = n.n_rule
   const mq = n.n_mq
+  const pcon = n.n_plat_consume
+  const prev = n.n_plat_review
+  const palm = n.n_plat_alarm
 
   const interrupted = Number(cam?.extra?.interrupted || 0)
   const waitP50 = frame?.extra?.wait_p50_ms as number | null | undefined
   const pushP50 = ingest?.extra?.push_p50_ms as number | null | undefined
   const pubP50 = mq?.extra?.publish_p50_ms as number | null | undefined
+  const pconP50 = pcon?.extra?.consume_p50_ms as number | null | undefined
   const unknownUsage = Number(review?.extra?.unknown_usage || 0)
   const gapCount = Number(ingest?.extra?.gap_count || 0)
 
@@ -440,7 +511,47 @@ export function buildFlowNodes(
       unitText: `/ ${formatCount(mq?.secondary ?? 0)} 已发`,
       sub1: `实际尝试 ${formatCount(Number(mq?.extra?.attempts || 0))} 次 (去重)`,
       sub2: pubP50 != null ? `结果→发布 P50 ${Math.round(pubP50)}ms` : 'exchange.publish',
-      handles: ['left', 'bottom'],
+      handles: ['left', 'right', 'bottom'],
+    },
+    {
+      nodeId: 'n_plat_consume',
+      width: 205,
+      height: 140,
+      stageTag: '06 · 消费',
+      title: '平台告警消费接纳',
+      accent: 'var(--obs-primary)',
+      mainText: formatCount(pcon?.primary ?? 0),
+      unitText: '已接纳',
+      sub1: `进审核 ${formatCount(Number(pcon?.extra?.to_review || 0))} · 直入库 ${formatCount(Number(pcon?.extra?.direct_persist || 0))}`,
+      sub2: pconP50 != null ? `消费处理 P50 ${Math.round(pconP50)}ms` : 'alarm-worker 消费',
+      handles: ['top', 'left', 'right', 'bottom'],
+      warnValue: Number(n.s_plat_drop?.primary || 0) > 0,
+    },
+    {
+      nodeId: 'n_plat_review',
+      width: 205,
+      height: 140,
+      stageTag: '07 · 审核',
+      title: '人工审核与免审门禁',
+      accent: 'var(--obs-primary)',
+      mainText: formatCount(prev?.primary ?? 0),
+      unitText: '放行落库',
+      sub1: `免审 ${formatCount(Number(prev?.extra?.bypassed || 0))} · 人工通过 ${formatCount(Number(prev?.extra?.approved || 0))}`,
+      sub2: `待审入队 ${formatCount(Number(prev?.extra?.pending || 0))} · 合并 ${formatCount(Number(prev?.extra?.merged || 0))}`,
+      handles: ['left', 'right', 'bottom'],
+    },
+    {
+      nodeId: 'n_plat_alarm',
+      width: 205,
+      height: 140,
+      stageTag: '08 · 上屏',
+      title: '正式告警落库与上屏',
+      accent: 'var(--obs-success)',
+      mainText: formatCount(palm?.primary ?? 0),
+      unitText: '正式上屏',
+      sub1: `告警 ${formatCount(Number(palm?.extra?.alarms || 0))} · 消息 ${formatCount(Number(palm?.extra?.messages || 0))}`,
+      sub2: 'alarm_events · SSE 实时通知',
+      handles: ['top', 'left', 'bottom'],
     },
   ]
 
@@ -479,7 +590,10 @@ export function buildFlowNodes(
       accent: 'var(--obs-muted)',
       mainText: formatCount(n.s_nodet?.primary ?? 0),
       unitText: '帧自然终止',
-      sub1: `初筛直停 ${formatCount(Number(n.s_nodet?.extra?.screen_stop || 0))} · 驳回 ${formatCount(Number(n.s_nodet?.extra?.review_reject || 0))}`,
+      sub1:
+        flow.data_source === 'daily'
+          ? '日报合并自然终止统计'
+          : `初筛直停 ${formatCount(Number(n.s_nodet?.extra?.screen_stop || 0))} · 驳回 ${formatCount(Number(n.s_nodet?.extra?.review_reject || 0))}`,
       handlePos: 'top',
     },
     {
@@ -516,6 +630,42 @@ export function buildFlowNodes(
       mainText: formatCount(n.s_dlvfail?.primary ?? 0),
       unitText: '次发送前失败',
       sub1: '仅 prepare / connect / serialize',
+      handlePos: 'top',
+    },
+    {
+      nodeId: 's_plat_drop',
+      width: 205,
+      height: 88,
+      stageTag: '消费异常',
+      title: '消费拒收 / 丢弃 / 重入队',
+      accent: 'var(--obs-error)',
+      mainText: formatCount(n.s_plat_drop?.primary ?? 0),
+      unitText: '条消费异常',
+      sub1: `拒收/丢弃 ${formatCount(Number(n.s_plat_drop?.extra?.rejected || 0) + Number(n.s_plat_drop?.extra?.dropped || 0))} · 重队 ${formatCount(Number(n.s_plat_drop?.extra?.requeued || 0))}`,
+      handlePos: 'top',
+    },
+    {
+      nodeId: 's_plat_rej',
+      width: 205,
+      height: 88,
+      stageTag: '审核驳回',
+      title: '人工 / 视觉审核驳回',
+      accent: 'var(--obs-warning)',
+      mainText: formatCount(n.s_plat_rej?.primary ?? 0),
+      unitText: '条已驳回',
+      sub1: '误报 / 重复 / 人工忽略',
+      handlePos: 'top',
+    },
+    {
+      nodeId: 's_plat_dedup',
+      width: 205,
+      height: 88,
+      stageTag: '去重合并',
+      title: '同 Key 告警去重吸收',
+      accent: 'var(--obs-muted)',
+      mainText: formatCount(n.s_plat_dedup?.primary ?? 0),
+      unitText: '次去重合并',
+      sub1: '累加触发次数不重复建单',
       handlePos: 'top',
     },
   ]

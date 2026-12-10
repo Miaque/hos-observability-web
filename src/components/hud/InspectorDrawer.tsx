@@ -24,14 +24,26 @@ interface InspectorDrawerProps {
 
 function stepToneColor(step: TraceStep): string {
   const outcome = (step.outcome || '').toLowerCase()
-  if (step.kind === 'ingest_failure' || outcome === 'failed' || outcome.includes('error')) {
+  if (
+    step.kind === 'ingest_failure' ||
+    step.node_id === 's_plat_drop' ||
+    outcome === 'failed' ||
+    outcome.includes('error')
+  ) {
     return 'var(--obs-error)'
   }
-  if (outcome === 'unknown_usage' || step.node_id === 's_rfilt') {
+  if (outcome === 'unknown_usage' || step.node_id === 's_rfilt' || step.node_id === 's_plat_rej') {
     return 'var(--obs-warning)'
   }
-  if (step.node_id === 'n_mq' && outcome === 'published') return 'var(--obs-success)'
-  if (step.node_id === 's_nodet' || step.node_id === 's_skip') return 'var(--obs-muted)'
+  if (step.node_id === 'n_plat_alarm' || (step.node_id === 'n_mq' && outcome === 'published')) {
+    return 'var(--obs-success)'
+  }
+  if (step.node_id === 's_nodet' || step.node_id === 's_skip' || step.node_id === 's_plat_dedup') {
+    return 'var(--obs-muted)'
+  }
+  if (step.node_id === 'n_plat_consume' || step.node_id === 'n_plat_review') {
+    return 'var(--obs-primary)'
+  }
   if (step.node_id === 'n_rule') return 'var(--obs-chart-4)'
   if (step.node_id === 'n_ingest' || step.node_id === 'n_detect') return 'var(--obs-chart-3)'
   if (step.node_id === 'n_screen' || step.node_id === 'n_review') return 'var(--obs-chart-2)'
@@ -57,6 +69,9 @@ const STEP_KIND_LABELS: Record<string, string> = {
   rule_result: '04 · 告警产出',
   alert_publish_attempt: '05 · 总线投递',
   delivery_failure: '05 · 投递失败',
+  platform_alarm_consume: '06 · 平台消费',
+  platform_alarm_review: '07 · 审核门禁',
+  platform_alarm_persist: '08 · 正式上屏',
 }
 
 const OUTCOME_LABELS: Record<string, string> = {
@@ -69,6 +84,20 @@ const OUTCOME_LABELS: Record<string, string> = {
   no_detection: '未检出异常（自然终止）',
   unknown_usage: '用量未知（超时或未返回）',
   scene_change: '场景变化触发',
+  to_review: '送入审核门禁',
+  direct_persist: '免审 / 消息直入',
+  rejected_invalid: '格式校验拒收',
+  rejected_unroutable: '无归属拒收',
+  dropped_permanent: '永久入库失败丢弃',
+  requeued: '临时异常重入队',
+  pending: '进入待审核队列',
+  merged: '待审期间同 Key 合并',
+  bypassed: '命中免审自动放行',
+  approved: '人工审核通过',
+  rejected: '审核驳回终止',
+  created_alarm: '新建正式告警',
+  created_message: '新建通知消息',
+  dedup_merged: '同 Key 去重合并吸收',
 }
 
 function stepKindLabel(kind: string): string {
@@ -118,6 +147,9 @@ function categoryDirectionText(category: string): string {
   if (category === 'screen_stop') return '正向追踪 · 初筛直达终止'
   if (category === 'rule_filtered') return '正向追踪 · 终止于规则分流'
   if (category === 'ingest_failure') return '异常定位 · 接入失败分流'
+  if (category === 'platform_alarm') return '端到端溯源 · 已落库上屏'
+  if (category === 'platform_rejected') return '审核门禁 · 驳回终止'
+  if (category === 'platform_dropped') return '入站异常 · 消费拒收/丢弃'
   return '全链路双向追溯'
 }
 

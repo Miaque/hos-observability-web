@@ -185,7 +185,7 @@ function InnerPipelineCanvas({ flow, spotlight, quickTraceId }: PipelineCanvasPr
       <div className="absolute top-3 left-3 z-20 hud-glass rounded-xl px-3 py-2 text-xs space-y-1.5 max-w-[260px]">
         <div className="flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap font-medium text-[var(--obs-fg)]">
           <span>数据流图例</span>
-          <span className="font-mono text-[var(--obs-muted)]">5 阶 · 8 主节点</span>
+          <span className="font-mono text-[var(--obs-muted)]">8 阶 · 11 主节点</span>
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-[var(--obs-muted)]">
           <span className="inline-flex items-center gap-1">
@@ -302,14 +302,18 @@ function InnerPipelineCanvas({ flow, spotlight, quickTraceId }: PipelineCanvasPr
                 if (node.id === 'g_analysis') return 'rgba(56, 189, 248, 0.42)'
                 if (node.id === 'g_eventhub') return 'rgba(45, 212, 191, 0.42)'
                 if (node.id === 'g_mq') return 'rgba(34, 197, 94, 0.42)'
+                if (node.id === 'g_platform') return 'rgba(56, 189, 248, 0.55)'
                 return 'transparent'
               }}
               nodeColor={(node) => {
                 if (node.id.startsWith('g_')) return 'transparent'
-                if (node.id === 's_ingerr' || node.id === 's_dlvfail') return '#f43f5e'
-                if (node.id === 's_rfilt') return '#f59e0b'
+                if (node.id === 's_ingerr' || node.id === 's_dlvfail' || node.id === 's_plat_drop')
+                  return '#f43f5e'
+                if (node.id === 's_rfilt' || node.id === 's_plat_rej') return '#f59e0b'
                 if (node.id.startsWith('s_')) return '#8ea4c8'
                 if (node.id === 'n_other_src') return '#818cf8'
+                if (node.id === 'n_plat_consume' || node.id === 'n_plat_review' || node.id === 'n_plat_alarm')
+                  return '#38bdf8'
                 if (node.id === 'n_mq') return '#22c55e'
                 if (node.id === 'n_rule') return '#fbbf24'
                 if (node.id === 'n_detect' || node.id === 'n_ingest') return '#2dd4bf'
